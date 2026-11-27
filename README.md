@@ -4,6 +4,10 @@
 Expo SDK 58 · React Native · TypeScript로 Android, iOS, 웹 화면을 공유합니다.
 Spring Boot API가 AI 호출, 추천 검증, 이미지 생성, 커뮤니티 파일 저장을 담당합니다.
 
+사진 재료 인식은 별도 Python YOLO 서버가 담당합니다. 최초 설치와 실행 방법은
+[YOLO 사진 재료 인식](docs/yolo-recognition.md)을 참고하세요. 기본 모델은
+사과·바나나·당근·브로콜리·오렌지를 인식하며, 사진 위 탐지 박스와 결과 선택·수정을 지원합니다.
+
 ## 실행
 
 Node.js 22.13 이상, JDK 21이 필요합니다. 최초 설치는 `npm.cmd install`입니다.
@@ -16,6 +20,8 @@ PowerShell 터미널 두 개에서 실행합니다.
 # 터미널 1: API 서버 (기본 포트 3000)
 npm.cmd run api
 ```
+
+사진 인식을 사용할 때는 별도 터미널에서 `npm.cmd run yolo`도 실행합니다.
 
 ```powershell
 # 터미널 2: 앱 개발 서버

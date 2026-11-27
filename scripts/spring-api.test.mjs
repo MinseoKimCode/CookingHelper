@@ -718,5 +718,6 @@ test('AI quota is shared across routes and ignores spoofed forwarded addresses',
   }
   assert.equal(response.status, 429);
   assert.ok(Number(response.headers.get('retry-after')) > 60);
-  assert.equal((await post('/api/recognize', {})).status, 429);
+  // An exhausted AI quota must not block local YOLO recognition (400: no image sent).
+  assert.equal((await post('/api/recognize', {})).status, 400);
 });

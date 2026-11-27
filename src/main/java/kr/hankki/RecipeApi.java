@@ -11,9 +11,11 @@ import tools.jackson.databind.JsonNode;
 class RecipeApi {
 
     private final RecipeService recipes;
+    private final YoloRecognition recognition;
 
-    RecipeApi(RecipeService recipes) {
+    RecipeApi(RecipeService recipes, YoloRecognition recognition) {
         this.recipes = recipes;
+        this.recognition = recognition;
     }
 
     @GetMapping("/status")
@@ -23,7 +25,7 @@ class RecipeApi {
 
     @PostMapping("/recognize")
     Map<?, ?> recognize(@RequestBody JsonNode body) {
-        return recipes.recognize(body);
+        return recognition.recognize(body);
     }
 
     @PostMapping("/recommend")

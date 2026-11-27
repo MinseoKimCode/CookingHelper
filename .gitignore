@@ -17,3 +17,11 @@ ios/
 .moderation/
 *.mv.db
 *.trace.db
+
+# Local Python environment, downloaded weights and YOLO runtime settings.
+services/yolo/.venv/
+services/yolo/.python/
+services/yolo/models/
+services/yolo/.config/
+__pycache__/
+*.pyc

@@ -1,7 +1,7 @@
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Choice, Field, Section } from '../components/ui';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useApp } from '../state/AppProvider';
@@ -10,6 +10,7 @@ import { pickPhoto } from '../services/photos';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { Inventory } from '../components/Inventory';
 import { TutorialTarget } from '../components/TutorialTarget';
+import { RecognitionResult } from '../components/RecognitionResult';
 import { colors, ui } from '../theme';
 import {
   cuisineOptions,
@@ -18,6 +19,7 @@ import {
   validateIngredientNames,
   mergeIngredientNames,
   type Level,
+  type Recognition,
 } from '../types';
 
 export function PantryScreen() {
@@ -53,7 +55,7 @@ export function PantryScreen() {
   const [draft, setDraft] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [recognized, setRecognized] = useState('');
+  const [recognition, setRecognition] = useState<Recognition | null>(null);
   const [pantryDraft, setPantryDraft] = useState(settings.pantry.join(', '));
   const [excludedDraft, setExcludedDraft] = useState(settings.excluded.join(', '));
   const [listening, setListening] = useState(false);
@@ -104,9 +106,11 @@ export function PantryScreen() {
     try {
       const image = await pickPhoto(camera);
       if (!image) return;
+      setPhoto(null);
+      setRecognition(null);
       const result = await api.recognize(image);
       setPhoto(image);
-      setRecognized(result.ingredients.join(', '));
+      setRecognition(result);
     } catch (error) {
       setNotice((error as Error).message);
       reactGuide({
@@ -118,8 +122,7 @@ export function PantryScreen() {
       setPhotoBusy(false);
     }
   }
-  function confirmPhoto() {
-    const names = parseIngredients(recognized);
+  function confirmPhoto(names: string[]) {
     if (!names.length) {
       setNotice('인식된 재료 이름을 확인해주세요.');
       return;
@@ -133,6 +136,7 @@ export function PantryScreen() {
     }
     updateSettings({ ingredients: merged });
     setPhoto(null);
+    setRecognition(null);
     tutorialEvent('ingredientsAdded');
     reactGuide({
       mood: 'happy',
@@ -231,28 +235,17 @@ export function PantryScreen() {
               ))}
             </View>
           )}
-          {photo && (
-            <View style={[ui.card, { gap: 12 }]}>
-              <Image
-                source={{ uri: photo }}
-                style={{ width: '100%', height: 180, borderRadius: 10 }}
-                resizeMode="cover"
-              />
-              <Field
-                label="인식 결과를 확인하고 고쳐주세요"
-                value={recognized}
-                onChangeText={setRecognized}
-                multiline
-              />
-              <View style={ui.row}>
-                <Button small onPress={confirmPhoto}>
-                  재료에 추가
-                </Button>
-                <Button small ghost onPress={() => setPhoto(null)}>
-                  취소
-                </Button>
-              </View>
-            </View>
+          {photo && recognition && (
+            <RecognitionResult
+              key={photo}
+              photo={photo}
+              result={recognition}
+              onConfirm={confirmPhoto}
+              onCancel={() => {
+                setPhoto(null);
+                setRecognition(null);
+              }}
+            />
           )}
         </Section>
       </TutorialTarget>

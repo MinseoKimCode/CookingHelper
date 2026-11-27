@@ -21,6 +21,18 @@ export interface Ingredient {
   unit: string;
   owned?: boolean;
 }
+export interface Detection {
+  name: string;
+  label: string;
+  confidence: number;
+  box: [number, number, number, number];
+}
+export interface Recognition {
+  provider: 'yolo';
+  ingredients: string[];
+  image: { width: number; height: number };
+  detections: Detection[];
+}
 export interface Step {
   title: string;
   text: string;

@@ -8,6 +8,7 @@ import type {
   Post,
   Ranking,
   Recipe,
+  Recognition,
   Recommendation,
   Review,
   Settings,
@@ -180,7 +181,7 @@ export const api = {
     request<{ channels: Channel[] }>('/api/channels', undefined, signal),
   analyzeVideo: (url: string, notes: string, signal?: AbortSignal) =>
     request<VideoAnalysis>('/api/video/analyze', { url, notes }, signal),
-  recognize: (image: string) => request<{ ingredients: string[] }>('/api/recognize', { image }),
+  recognize: (image: string) => request<Recognition>('/api/recognize', { image }),
   explain: (name: string, reason: string) =>
     request<{ explanation: string }>('/api/explain', { name, reason }),
   guide: (

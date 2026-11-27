@@ -16,7 +16,8 @@ test('encoded and matrix paths cannot bypass AI quotas; YouTube GET has a shared
     response.setHeader('Content-Type', 'application/json');
     response.end(
       JSON.stringify({
-        output: [{ content: [{ type: 'output_text', text: '{"ingredients":[]}' }] }],
+        image: { width: 100, height: 100 },
+        detections: [],
       }),
     );
   });
@@ -30,8 +31,7 @@ test('encoded and matrix paths cannot bypass AI quotas; YouTube GET has a shared
       '--YOUTUBE_REQUESTS_PER_HOUR=2',
       '--YOUTUBE_TOTAL_REQUESTS_PER_DAY=2',
       '--YOUTUBE_API_KEY=',
-      '--OPENAI_API_KEY=fixture',
-      `--OPENAI_BASE_URL=http://127.0.0.1:${provider.address().port}/v1`,
+      `--YOLO_URL=http://127.0.0.1:${provider.address().port}`,
     ]);
     const image =
       'data:image/png;base64,' + Buffer.from('89504e470d0a1a0a00000000', 'hex').toString('base64');
@@ -41,8 +41,9 @@ test('encoded and matrix paths cannot bypass AI quotas; YouTube GET has a shared
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ image }),
       });
-    assert.equal((await post('/api/recognize')).status, 200);
-    assert.equal((await post('/api/recognize')).status, 429);
+    // Local YOLO recognition has no per-hour budget and leaves the paid AI quota untouched.
+    for (let i = 0; i < 3; i++) assert.equal((await post('/api/recognize')).status, 200);
+    assert.notEqual((await post('/api/explain')).status, 429);
     for (const path of [
       '/api/%72ecognize',
       '/%61pi/recognize',
@@ -51,7 +52,7 @@ test('encoded and matrix paths cannot bypass AI quotas; YouTube GET has a shared
       '/api/%2572ecognize',
     ])
       assert.equal((await post(path)).status, 400);
-    assert.equal(calls, 1);
+    assert.equal(calls, 3);
     assert.equal((await fetch(server.base + '/api/youtube/videos?q=first')).status, 503);
     assert.equal((await fetch(server.base + '/api/youtube/videos?q=second')).status, 503);
     const blocked = await fetch(server.base + '/api/youtube/channels');

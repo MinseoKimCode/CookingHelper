@@ -17,8 +17,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class RequestLimits extends OncePerRequestFilter {
 
     private static final Set<String> AI = Set.of(
+        // Paid OpenAI routes only. /api/recognize runs local YOLO and is not limited here.
         "/api/recommend",
-        "/api/recognize",
         "/api/video/recipe",
         "/api/video/analyze",
         "/api/explain",
@@ -43,7 +43,7 @@ class RequestLimits extends OncePerRequestFilter {
     ) {
         if (
             perIp < 1 || total < 1 || youtubePerIp < 1 || youtubeTotal < 1 || writePerMinute < 1
-        ) throw new IllegalArgumentException("AI limits must be positive");
+        ) throw new IllegalArgumentException("Request limits must be positive");
         this.perIp = perIp;
         this.total = total;
         this.youtubePerIp = youtubePerIp;
