@@ -26,7 +26,7 @@ import {
   storeSearchUrl,
   videoSearchUrl,
 } from '../recipeTools';
-import { colors, ui } from '../theme';
+import { colors, radius, ui } from '../theme';
 import { cuisineOptions, levelLabels, type Ingredient, type Recipe } from '../types';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
@@ -46,6 +46,78 @@ const tagStyle = {
   fontWeight: '600' as const,
   overflow: 'hidden' as const,
 };
+
+/**
+ * "필요한 재료 구매하기": lists the missing ingredients with a Coupang search link each.
+ * Coupang has no public ordering API, so this goes as far as the store's results page;
+ * choosing a product and paying stays with the user.
+ */
+function BuyMissing({ items, metric }: { items: Ingredient[]; metric: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={{ gap: 8 }}>
+      <Button
+        icon={expanded ? 'chevron-up' : 'cart'}
+        onPress={() => setExpanded((value) => !value)}
+      >{`필요한 재료 ${items.length}개 구매하기`}</Button>
+      {expanded && (
+        <View
+          style={{
+            borderRadius: radius.button,
+            borderWidth: 1,
+            borderColor: colors.line,
+            paddingHorizontal: 14,
+            paddingVertical: 4,
+          }}
+        >
+          {items.map((item, index) => (
+            <View
+              key={item.name}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                paddingVertical: 10,
+                borderTopWidth: index ? 1 : 0,
+                borderColor: colors.line,
+              }}
+            >
+              <View style={{ flex: 1, gap: 1 }}>
+                <Text style={ui.label} numberOfLines={1}>
+                  {item.name}
+                </Text>
+                <Text style={[ui.muted, { fontSize: 13 }]}>{amountText(item, metric)}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`${item.name} 쿠팡에서 보기`}
+                hitSlop={6}
+                onPress={() => open(storeSearchUrl(item.name))}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 2,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: radius.chip,
+                  backgroundColor: colors.light,
+                }}
+              >
+                <Text style={{ color: colors.green, fontSize: 13.5, fontWeight: '700' }}>
+                  쿠팡에서 보기
+                </Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.green} />
+              </Pressable>
+            </View>
+          ))}
+          <Text style={[ui.muted, { fontSize: 12, paddingVertical: 8 }]}>
+            쿠팡 검색 결과로 이동해요. 상품 선택과 결제는 쿠팡에서 직접 해주세요.
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
 
 function IngredientRow({
   item,
@@ -643,7 +715,9 @@ export function RecipeDetail({
       <View style={[ui.card, { backgroundColor: colors.light, gap: 8 }]}>
         <Text style={[ui.label, { color: colors.green }]}>한끼 AI의 한마디</Text>
         <Text style={ui.text}>{explanation}</Text>
-        {!!recipe.pair && <Text style={[ui.muted, { color: colors.sub }]}>{recipe.pair}</Text>}
+        {!!recipe.pair && (
+          <Text style={[ui.muted, { color: colors.sub }]}>곁들이면 좋아요 · {recipe.pair}</Text>
+        )}
         {app.aiEnabled && recipe.source !== 'ai' && !recipe.video && (
           <Button small ghost busy={explaining} onPress={() => void explain()}>
             AI에게 자세히 물어보기
@@ -747,6 +821,7 @@ export function RecipeDetail({
             1큰술 15ml · 1작은술 5ml · 1컵 200ml 기준
           </Text>
         )}
+        {missingItems.length > 0 && <BuyMissing items={missingItems} metric={metric} />}
         {missingItems.length > 0 && (
           <Button
             secondary

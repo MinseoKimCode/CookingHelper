@@ -14,7 +14,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { api, assetUrl } from '../services/api';
 import { useApp, useGuidance } from '../state/AppProvider';
 import { MonsterSays } from './MonsterHelper';
-import { colors, radius, ui } from '../theme';
+import { colors, fonts, radius, ui } from '../theme';
 import { compactCount, duration } from '../recipeTools';
 import { Button, Choice, ListRow, Section, type IconName } from './ui';
 import {
@@ -79,9 +79,20 @@ export function HomeHero({ onSearch }: { onSearch: (names: string[]) => void }) 
   }
   return (
     <View style={{ gap: 16 }}>
-      <View style={{ gap: 6, paddingHorizontal: 4, paddingTop: 8 }}>
-        <Text style={{ fontSize: 15, fontWeight: '600', color: colors.green }}>오늘 {meal}</Text>
-        <Text accessibilityRole="header" style={ui.title}>
+      <View style={{ gap: 2, paddingHorizontal: 4, paddingTop: 8 }}>
+        <Text style={{ fontFamily: fonts.display, fontSize: 16, color: colors.green }}>
+          오늘 {meal}
+        </Text>
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 30,
+            lineHeight: 38,
+            letterSpacing: -0.5,
+            color: colors.ink,
+          }}
+        >
           뭘 해먹을까요?
         </Text>
       </View>

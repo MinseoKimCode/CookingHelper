@@ -114,15 +114,26 @@ function ShoppingList() {
               )}
             </View>
           </Pressable>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={`${item.name} 온라인에서 찾기`}
-            hitSlop={6}
-            onPress={() => void Linking.openURL(storeSearchUrl(item.name))}
-            style={{ padding: 8 }}
-          >
-            <Ionicons name="cart-outline" size={21} color={colors.green} />
-          </Pressable>
+          {!item.checked && (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`${item.name} 쿠팡에서 보기`}
+              hitSlop={6}
+              onPress={() => void Linking.openURL(storeSearchUrl(item.name))}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 16,
+                backgroundColor: colors.light,
+              }}
+            >
+              <Ionicons name="cart-outline" size={15} color={colors.green} />
+              <Text style={{ color: colors.green, fontSize: 13, fontWeight: '700' }}>쿠팡</Text>
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${item.name} 삭제`}
@@ -175,7 +186,8 @@ function ShoppingList() {
         </Text>
       )}
       <Text style={[ui.muted, { fontSize: 12 }]}>
-        카트 아이콘은 쇼핑몰 검색 결과를 열어요. 가격과 상품은 쇼핑몰에서 직접 확인해주세요.
+        &apos;쿠팡&apos;을 누르면 쿠팡 검색 결과가 열려요. 상품 선택과 결제는 쿠팡에서 직접
+        해주세요.
       </Text>
     </View>
   );
@@ -325,26 +337,35 @@ function CookingLog() {
   return (
     <View style={ui.card}>
       <Text style={ui.heading}>요리 기록</Text>
-      <View style={[ui.row, { justifyContent: 'space-between' }]}>
+      {/* Four equal tiles in one row: short labels on one line so the tiles keep the same height. */}
+      <View style={{ flexDirection: 'row', gap: 6 }}>
         {[
           ['이번 달', `${stats.month}번`],
-          ['연속 요리', `${stats.streak}일`],
-          ['평균 만족도', stats.average ? `★ ${stats.average}` : '-'],
+          ['연속', `${stats.streak}일`],
+          ['만족도', stats.average ? `★${stats.average}` : '–'],
           ['전체', `${stats.total}번`],
         ].map(([label, value]) => (
           <View
             key={label}
             style={{
               flex: 1,
-              minWidth: 70,
               backgroundColor: colors.light,
               borderRadius: 12,
-              padding: 10,
+              paddingVertical: 10,
+              paddingHorizontal: 4,
               alignItems: 'center',
+              gap: 2,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.green }}>{value}</Text>
-            <Text style={[ui.muted, { fontSize: 12 }]}>{label}</Text>
+            <Text
+              numberOfLines={1}
+              style={{ fontSize: 18, fontWeight: '800', color: colors.green }}
+            >
+              {value}
+            </Text>
+            <Text numberOfLines={1} style={[ui.muted, { fontSize: 12 }]}>
+              {label}
+            </Text>
           </View>
         ))}
       </View>
@@ -406,7 +427,6 @@ function KitchenScreenContent() {
       <VideoShopping />
       <CookingLog />
       <DataBackup />
-      <ModerationPanel />
       <View style={ui.card}>
         <Text style={ui.heading}>식단 설정</Text>
         <Text style={ui.muted}>
@@ -424,6 +444,8 @@ function KitchenScreenContent() {
           제외 재료 · 알레르기 설정하기
         </Button>
       </View>
+      {/* Admin-only, so it sits at the very bottom as a quiet link rather than its own card. */}
+      <ModerationPanel />
     </LayoutScrollView>
   );
 }

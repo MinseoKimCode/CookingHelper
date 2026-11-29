@@ -13,9 +13,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFonts } from 'expo-font';
+import { GowunDodum_400Regular } from '@expo-google-fonts/gowun-dodum';
 import { AppProvider, useApp } from './mobile/state/AppProvider';
 import { PantryScreen } from './mobile/screens/PantryScreen';
 import { RecipesScreen } from './mobile/screens/RecipesScreen';
@@ -50,7 +52,14 @@ function Main() {
   const [searchOpen, setSearchOpen] = useState(false);
   const grid = wide && width >= 960;
   const openShopping = (app.settings.shopping || []).filter((item) => !item.checked).length;
-  if (!app.ready)
+  // The bottom tab bar paints the home-indicator area itself (white, like a native tab bar)
+  // instead of the root leaving a grey strip under it. A few points are trimmed so the
+  // icons do not float far above the indicator.
+  const { bottom: bottomInset } = useSafeAreaInsets();
+  const tabBarPadding = bottomInset > 0 ? Math.max(bottomInset - 8, 2) : 2;
+  // The display font is bundled; a load error just falls back to the system font.
+  const [fontsLoaded, fontError] = useFonts({ GowunDodum_400Regular });
+  if (!app.ready || (!fontsLoaded && !fontError))
     return (
       <SafeAreaView style={[s.root, { justifyContent: 'center', padding: 30, gap: 20 }]}>
         {app.storageError ? (
@@ -71,7 +80,7 @@ function Main() {
           ? s.topNav
           : wide
             ? [s.rail, compactRail && { width: 64, paddingHorizontal: 6 }]
-            : s.bottom
+            : [s.bottom, { paddingBottom: tabBarPadding }]
       }
     >
       {tabs.map((tab) => (
@@ -120,7 +129,7 @@ function Main() {
             s.root,
             frame !== null && { width: '100%', maxWidth: frame, alignSelf: 'center' },
           ]}
-          edges={['top', 'left', 'right', 'bottom']}
+          edges={wide ? ['top', 'left', 'right', 'bottom'] : ['top', 'left', 'right']}
         >
           <StatusBar style="dark" />
           <View style={s.header}>
@@ -337,7 +346,6 @@ const s = StyleSheet.create({
     backgroundColor: colors.surface,
     paddingHorizontal: 4,
     paddingTop: 4,
-    paddingBottom: 2,
   },
   topNav: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   // Vertical menu for medium widths where the header has no room for tabs.

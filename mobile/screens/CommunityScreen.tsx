@@ -244,10 +244,13 @@ function CommunityScreenContent() {
       if (mounted.current) setCommentBusy(false);
     }
   }
-  function likeButton(post: Post) {
+  /** `compact` for the feed: a light icon+count action instead of a full-size filled button on every post. */
+  function likeButton(post: Post, compact = false) {
     return (
       <Button
-        secondary
+        secondary={!compact}
+        small={compact}
+        ghost={compact}
         busy={likeBusy.includes(post.id)}
         icon={post.liked ? 'heart' : 'heart-outline'}
         onPress={() => void toggleLike(post)}
@@ -322,10 +325,18 @@ function CommunityScreenContent() {
                 {post.author} · {new Date(post.createdAt).toLocaleDateString('ko-KR')}
               </Text>
             </Pressable>
-            <View style={ui.row}>
-              {likeButton(post)}
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: 4,
+                marginTop: -4,
+                marginLeft: -6,
+              }}
+            >
+              {likeButton(post, true)}
               <Button
-                secondary
+                small
+                ghost
                 icon="chatbubble-outline"
                 onPress={() => void open(post.id)}
               >{`댓글 ${post.commentCount}`}</Button>

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { community, type ReportRow } from '../services/community';
 import { useAppActions } from '../state/AppProvider';
-import { ui } from '../theme';
+import { colors, ui } from '../theme';
 import { Button, Field } from './ui';
 
 export function ModerationPanel() {
@@ -34,17 +35,29 @@ export function ModerationPanel() {
       setBusy(false);
     }
   }
+  function toggle() {
+    setOpen(!open);
+    setKey('');
+    setReports([]);
+    setConfirm(null);
+  }
+  if (!open)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={toggle}
+        hitSlop={8}
+        style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 4 }}
+      >
+        <Ionicons name="shield-checkmark-outline" size={14} color={colors.muted} />
+        <Text style={{ color: colors.muted, fontSize: 13 }}>관리자 · 신고 관리</Text>
+      </Pressable>
+    );
   return (
     <View style={ui.card}>
-      <Button
-        ghost
-        onPress={() => {
-          setOpen(!open);
-          setKey('');
-          setReports([]);
-          setConfirm(null);
-        }}
-      >{`신고 관리 ${open ? '닫기' : '열기'}`}</Button>
+      <Button small ghost icon="close" onPress={toggle}>
+        신고 관리 닫기
+      </Button>
       {open && (
         <>
           <Field

@@ -12,7 +12,7 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, radius, ui } from '../theme';
 import { useSession } from '../state/AppProvider';
@@ -386,6 +386,9 @@ export function Sheet({
     if (scrollTarget)
       scroll.current?.scrollTo({ y: Math.max(0, scrollTarget.y - 8), animated: true });
   }, [scrollTarget]);
+  // With a footer, the home-indicator area doubles as the footer's bottom padding
+  // instead of stacking under it (14pt padding + 34pt inset on a Face ID iPhone).
+  const { bottom: bottomInset } = useSafeAreaInsets();
   return (
     <Modal
       visible={visible}
@@ -400,6 +403,7 @@ export function Sheet({
           { flex: 1, backgroundColor: colors.background },
           frame !== null && { width: '100%', maxWidth: frame, alignSelf: 'center' },
         ]}
+        edges={footer ? ['top', 'left', 'right'] : undefined}
       >
         <View style={s.sheetHeader}>
           <Pressable
@@ -428,7 +432,7 @@ export function Sheet({
           {children}
         </LayoutScrollView>
         {footer && (
-          <View style={s.footer}>
+          <View style={[s.footer, { paddingBottom: Math.max(bottomInset, 14) }]}>
             <View style={{ width: '100%', maxWidth: 680, alignSelf: 'center' }}>{footer}</View>
           </View>
         )}
