@@ -54,12 +54,24 @@ class DietFilter {
         }
         boolean vegetarian = diet.equals("vegetarian"),
             vegan = diet.equals("vegan");
-        if (blocked.isEmpty() && !vegetarian && !vegan) return null;
+        boolean lowcal = diet.equals("lowcal"),
+            highprotein = diet.equals("highprotein");
+        if (blocked.isEmpty() && !vegetarian && !vegan && !lowcal && !highprotein) return null;
         return recipe -> {
             var tags = new HashSet<String>();
             for (var tag : recipe.path("diet")) tags.add(tag.asString());
             if (vegan && !tags.contains("비건")) return false;
             if (vegetarian && !tags.contains("채식") && !tags.contains("비건")) return false;
+            if (
+                (lowcal || highprotein) &&
+                !recipe.path("nutritionCalculation").path("status").asString().equals("complete")
+            ) return false;
+            if (
+                lowcal && (!recipe.has("calories") || recipe.path("calories").asDouble() > 500)
+            ) return false;
+            if (
+                highprotein && recipe.path("nutrition").path("protein").asDouble() < 20
+            ) return false;
             for (var allergen : recipe.path("allergens"))
                 if (blocked.contains(allergen.asString())) return false;
             for (String part : new String[] { "ingredients", "seasonings" })

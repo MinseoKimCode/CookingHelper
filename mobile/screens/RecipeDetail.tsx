@@ -228,7 +228,7 @@ const jumps: { value: SectionKey; label: string }[] = [
 ];
 
 export function RecipeDetail({
-  recipe: original,
+  recipe: supplied,
   onClose,
   onOpenRecipe,
 }: {
@@ -238,6 +238,19 @@ export function RecipeDetail({
   onOpenRecipe?: (recipe: Recipe) => void;
 }) {
   const app = useApp();
+  const [recalculated, setRecalculated] = useState<Recipe | null>(null);
+  const original = recalculated || supplied;
+  useEffect(() => {
+    if (supplied.nutritionCalculation?.version === 1) return;
+    const controller = new AbortController();
+    void api
+      .calculateNutrition(supplied, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setRecalculated(result);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [supplied]);
   const [servings, setServings] = useState(original.servings);
   const [metric, setMetric] = useState(false);
   // Every amount on this screen, the shopping list and the stock deduction follow the chosen servings.
@@ -665,14 +678,10 @@ export function RecipeDetail({
             value={levelLabels[recipe.level]}
             sub={'★'.repeat(recipe.level + 1) + '☆'.repeat(2 - recipe.level)}
           />
-          {!!recipe.calories && (
+          {recipe.nutritionCalculation?.status === 'complete' && !!recipe.calories && (
             <>
               {divider}
-              <Stat
-                label={recipe.source === 'public' ? '원본 제공량' : '1인분'}
-                value={`${recipe.calories}kcal`}
-                sub={recipe.source === 'public' ? '식약처 제공' : '추정'}
-              />
+              <Stat label="1인분" value={`${recipe.calories}kcal`} sub="재료 합산 추정" />
             </>
           )}
           {!!recipe.cost && (
@@ -683,7 +692,14 @@ export function RecipeDetail({
           )}
         </View>
         <View style={[ui.row, { gap: 6 }]}>
-          {[cuisineOptions.find((c) => c.value === recipe.cuisine)?.label, ...(recipe.diet || [])]
+          {[
+            cuisineOptions.find((c) => c.value === recipe.cuisine)?.label,
+            ...(recipe.diet || []).filter(
+              (tag) =>
+                recipe.nutritionCalculation?.status === 'complete' ||
+                !['저칼로리', '고단백'].includes(tag),
+            ),
+          ]
             .filter(Boolean)
             .map((tag) => (
               <Text key={tag} style={tagStyle}>
@@ -727,21 +743,14 @@ export function RecipeDetail({
       </View>
 
       {/* Summary → nutrition → 재료, then the rest of the recipe. */}
-      {original.nutrition && (
-        <NutritionCard
-          nutrition={original.nutrition}
-          calories={original.calories}
-          publicSource={original.source === 'public'}
-          sourceWeight={original.nutritionInfo?.sourceWeight}
-        />
-      )}
-      {original.nutritionInfo?.status === 'withheld' && (
+      {original.nutritionCalculation ? (
+        <NutritionCard calculation={original.nutritionCalculation} servings={servings} />
+      ) : (
         <View style={ui.card}>
-          <Text style={ui.label}>영양 정보 표시 보류</Text>
+          <Text style={ui.label}>재료별 영양 계산</Text>
           <Text style={ui.muted}>
-            {original.nutritionInfo.reason === 'energy-mismatch'
-              ? '식약처 원본의 열량과 탄수화물·단백질·지방 수치가 서로 맞지 않아 표시를 보류했어요.'
-              : '식약처 원본의 영양 수치가 누락되었거나 유효하지 않아 표시를 보류했어요.'}
+            서버에 연결하면 표준 식품성분과 재료 중량으로 다시 계산해요. 이전 추정값은 표시하지
+            않아요.
           </Text>
         </View>
       )}

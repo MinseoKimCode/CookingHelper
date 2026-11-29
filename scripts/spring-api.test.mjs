@@ -478,13 +478,22 @@ test('conflicting duplicate reviews cannot approve a recipe', async () => {
   }
 });
 
-test('AI nutrition is kept only when it adds up to the calories and names real ingredients', async () => {
+test('AI recipe nutrition is replaced by traceable ingredient calculations, never AI totals', async () => {
   const [egg, tofu] = (await (await recommend()).json()).recipes;
-  assert.deepEqual(egg.nutrition, { carbs: 12, protein: 14, fat: 24, sodium: 520 });
+  assert.equal(egg.nutritionCalculation.status, 'complete');
+  assert.notEqual(egg.calories, 320);
+  assert.equal(
+    egg.calories,
+    Math.round((egg.nutritionCalculation.subtotal.calories / egg.servings) * 10) / 10,
+  );
+  assert.ok(
+    Math.abs(egg.nutrition.protein - egg.nutritionCalculation.subtotal.protein / egg.servings) <=
+      0.011,
+  );
   assert.deepEqual(egg.costTop, { name: '달걀', share: 60 });
   assert.equal(tofu.nutrition, undefined);
   assert.equal(tofu.costTop, undefined);
-  assert.equal(tofu.calories, 640);
+  assert.equal(tofu.calories, undefined);
 });
 test('invalid filters, servings and recommendation preferences are rejected before AI calls', async () => {
   const before = fixture.requests.length;
@@ -634,9 +643,10 @@ test('situation filters, diet, lineups and search are validated and applied', as
   assert.match(fixture.requests.at(-2).input[0].content[0].text, /마파두부/);
   const recipe = (await searched.json()).recipes[0];
   assert.equal(recipe.cuisine, 'chinese');
-  assert.deepEqual(recipe.diet, ['채식']);
+  assert.ok(recipe.diet.includes('채식'));
   assert.deepEqual(recipe.allergens, ['난류', '토마토']);
-  assert.equal(recipe.calories, 320);
+  assert.equal(recipe.nutritionCalculation.status, 'complete');
+  assert.notEqual(recipe.calories, 320);
   assert.equal(recipe.steps[1].passive, true);
   assert.deepEqual(recipe.tools, [{ name: '팬', required: true }]);
 });

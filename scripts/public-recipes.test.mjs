@@ -25,8 +25,11 @@ test('식약처 recipes join the catalog with their photo, source and allergens 
     for (const recipe of publicRecipes) {
       const source = imported.find((row) => row.name === recipe.name);
       assert.deepEqual(recipe.nutritionInfo, source.nutritionInfo);
-      assert.deepEqual(recipe.nutrition, source.nutrition);
-      assert.equal(recipe.calories, source.calories);
+      assert.equal(recipe.nutritionCalculation.version, 1);
+      if (recipe.nutritionCalculation.status === 'partial') {
+        assert.equal(recipe.nutrition, undefined);
+        assert.equal(recipe.calories, undefined);
+      }
       assert.match(recipe.id, /^ai-[0-9a-f-]{36}$/);
       assert.equal(recipe.servings, 2);
       if (recipe.photo) assert.match(recipe.photo.url, /^https:\/\//);

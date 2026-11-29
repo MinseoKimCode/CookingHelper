@@ -111,6 +111,8 @@ const dietQuery = () =>
     : '');
 
 export const api = {
+  calculateNutrition: (recipe: Recipe, signal?: AbortSignal) =>
+    request<Recipe>('/api/recipes/nutrition', recipe, signal),
   status: () =>
     request<{ aiEnabled: boolean; youtubeEnabled?: boolean; ttsEnabled?: boolean }>('/api/status'),
   catalog: (

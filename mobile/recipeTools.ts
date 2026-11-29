@@ -170,7 +170,7 @@ export function recipeFaq(recipe: Recipe) {
           : '이 레시피는 알레르기 정보가 없어요. 재료 목록을 직접 확인해주세요.',
     },
   ];
-  if (recipe.calories)
+  if (recipe.nutritionCalculation?.status === 'complete' && recipe.calories)
     rows.push({
       q: '칼로리는 얼마나 되나요?',
       a: `1인분 약 ${recipe.calories}kcal로 추정돼요. 재료와 분량에 따라 달라질 수 있어요.`,

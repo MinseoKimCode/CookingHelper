@@ -15,10 +15,17 @@ class StoredRecipeSearch {
 
     private final RecipeStats stats;
     private final DietFilter diets;
+    private final IngredientNutrition ingredientNutrition;
     private final ObjectMapper json;
     private final JsonNode aliases;
 
-    StoredRecipeSearch(RecipeStats stats, DietFilter diets, ObjectMapper json) throws IOException {
+    StoredRecipeSearch(
+        RecipeStats stats,
+        DietFilter diets,
+        ObjectMapper json,
+        IngredientNutrition ingredientNutrition
+    ) throws IOException {
+        this.ingredientNutrition = ingredientNutrition;
         this.stats = stats;
         this.diets = diets;
         this.json = json;
@@ -121,6 +128,7 @@ class StoredRecipeSearch {
             copy.set("missing", json.valueToTree(missing));
             copy.putArray("missingSeasonings");
             copy.putArray("swaps");
+            ingredientNutrition.calculate(copy);
             matches.add(copy);
         }
         matches.sort(

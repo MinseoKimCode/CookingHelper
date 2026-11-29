@@ -23,7 +23,9 @@ test('SQL projection preserves filtering, deduplication, views and review update
         time: i + 1,
         level: i % 3,
         calories: 100 + i,
-        ingredients: [{ name: i % 2 ? 'Onion' : 'Tofu', amount: 1, unit: 'g' }],
+        servings: 1,
+        ingredients: [{ name: i % 2 ? '양파' : '두부', amount: 100, unit: 'g' }],
+        seasonings: [],
       };
       const entry = {
         recipe,
@@ -50,7 +52,9 @@ test('SQL projection preserves filtering, deduplication, views and review update
       next.recipes.every((row) => !first.recipes.some((old) => old.recipe.id === row.recipe.id)),
     );
     const filtered = await get(
-      '/api/recipes?cuisine=korean&q=Onion&maxTime=20&level=1&caloriesMax=120&sort=time',
+      '/api/recipes?cuisine=korean&q=' +
+        encodeURIComponent('양파') +
+        '&maxTime=20&level=1&caloriesMax=120&sort=time',
     );
     assert.ok(filtered.total > 0);
     assert.ok(

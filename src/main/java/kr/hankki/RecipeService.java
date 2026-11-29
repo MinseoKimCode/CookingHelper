@@ -23,6 +23,7 @@ class RecipeService {
     private final RecipeStats stats;
     private final YoutubeApi youtube;
     private final StoredRecipeSearch storedSearch;
+    private final IngredientNutrition ingredientNutrition;
     private final JsonNode schema, names;
 
     RecipeService(
@@ -30,10 +31,12 @@ class RecipeService {
         RecipePhotos photos,
         RecipeStats stats,
         YoutubeApi youtube,
-        StoredRecipeSearch storedSearch
+        StoredRecipeSearch storedSearch,
+        IngredientNutrition ingredientNutrition
     ) throws IOException {
         this.youtube = youtube;
         this.storedSearch = storedSearch;
+        this.ingredientNutrition = ingredientNutrition;
         this.ai = ai;
         this.photos = photos;
         this.stats = stats;
@@ -204,8 +207,7 @@ class RecipeService {
             );
         prompt += """
          prepTime은 손질 시간(분), restTime은 숙성·재움·식힘처럼 자리를 비워도 되는 대기 시간(분, 없으면 0)입니다.
-         calories는 1인분 추정 열량(kcal), cost는 한국 마트 기준 1인분 추정 재료비(원)입니다.
-         nutrition은 1인분 추정 탄수화물·단백질·지방(g)과 나트륨(mg)이며 calories와 맞아야 합니다(탄수화물·단백질 4kcal/g, 지방 9kcal/g). sodiumSource는 나트륨을 가장 많이 내는 재료 이름을 재료 목록 표기 그대로 쓰세요.
+         cost는 한국 마트 기준 1인분 추정 재료비(원)입니다. 영양정보와 열량은 서버가 공식 식품성분 DB와 재료 중량으로 계산하므로 생성하지 마세요. 가능한 재료 분량은 가식부 g 단위로 적되, 근거 없이 중량을 지어내지 마세요.
          costTop은 1인분 재료비에서 가장 비싼 재료(재료 목록 표기 그대로)와 그 비중(%)입니다.
          diet는 실제로 해당하는 표시만, allergens는 양념을 포함한 모든 재료에 실제 포함된 한국 알레르기 유발 성분만 고르세요. 간장·된장·고추장은 대두와 밀, 떡볶이떡·면·빵가루·부침가루는 밀, 마요네즈는 난류, 버터·치즈는 우유, 굴소스는 조개류와 대두처럼 가공 양념의 원재료 성분도 빠짐없이 표시하세요.
          tools는 칼, 도마, 프라이팬처럼 실제 필요한 조리 도구를 배열 항목 하나에 도구 하나씩, 한국어 한두 단어로 쓰세요. required는 없으면 만들기 어려운 경우만 true입니다.
@@ -359,6 +361,8 @@ class RecipeService {
                 continue;
             }
             enrich(recipe);
+            recipe.put("servings", servings);
+            ingredientNutrition.calculate(recipe);
             if (
                 !dietAllowed(recipe, diet) ||
                 ("budget".equals(theme) &&
@@ -489,6 +493,14 @@ class RecipeService {
             .add("coordination");
         ((tools.jackson.databind.node.ArrayNode) stepSchema.get("required")).add("technique");
         var properties = (ObjectNode) outputSchema.at("/properties/recipes/items/properties");
+        properties.remove("calories");
+        properties.remove("nutrition");
+        var required = (tools.jackson.databind.node.ArrayNode) outputSchema.at(
+            "/properties/recipes/items/required"
+        );
+        for (int i = required.size() - 1; i >= 0; i--) if (
+            Set.of("calories", "nutrition").contains(required.get(i).asString())
+        ) required.remove(i);
         var swapProperties = Map.of(
             "original",
             Map.of("type", "string"),
@@ -554,8 +566,7 @@ class RecipeService {
 
     private static final String DETAIL_FIELDS = """
      prepTime은 손질 시간(분), restTime은 숙성·재움·식힘처럼 자리를 비워도 되는 대기 시간(분, 없으면 0)입니다.
-     calories는 1인분 추정 열량(kcal), cost는 한국 마트 기준 1인분 추정 재료비(원)입니다.
-     nutrition은 1인분 추정 탄수화물·단백질·지방(g)과 나트륨(mg)이며 calories와 맞아야 합니다(탄수화물·단백질 4kcal/g, 지방 9kcal/g). sodiumSource는 나트륨을 가장 많이 내는 재료 이름을 재료 목록 표기 그대로 쓰세요.
+     cost는 한국 마트 기준 1인분 추정 재료비(원)입니다. 영양정보와 열량은 생성하지 마세요. 원본에 명시된 재료 중량을 보존하고 서버에서 공식 성분 DB로 계산합니다.
      costTop은 1인분 재료비에서 가장 비싼 재료(재료 목록 표기 그대로)와 그 비중(%)입니다.
      diet는 실제로 해당하는 표시만, allergens는 양념을 포함한 모든 재료에 실제 포함된 한국 알레르기 유발 성분만 고르세요.
      tools는 칼, 도마, 프라이팬처럼 실제 필요한 조리 도구를 배열 항목 하나에 도구 하나씩, 한국어 한두 단어로 쓰세요. required는 없으면 만들기 어려운 경우만 true입니다.
@@ -806,6 +817,7 @@ class RecipeService {
             case "vegetarian" -> tags.contains("채식") || tags.contains("비건");
             case "vegan" -> tags.contains("비건");
             case "lowcal" -> recipe.has("calories") && recipe.path("calories").asInt() <= 500;
+            case "highprotein" -> recipe.path("nutrition").path("protein").asDouble() >= 20;
             default -> true;
         };
     }

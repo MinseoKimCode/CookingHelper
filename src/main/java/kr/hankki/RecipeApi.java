@@ -16,14 +16,17 @@ class RecipeApi {
     private final YoloRecognition recognition;
     private final TtsApi tts;
     private final RequestLimits limits;
+    private final IngredientNutrition ingredientNutrition;
 
     RecipeApi(
         RecipeService recipes,
         YoloRecognition recognition,
         TtsApi tts,
-        RequestLimits limits
+        RequestLimits limits,
+        IngredientNutrition ingredientNutrition
     ) {
         this.limits = limits;
+        this.ingredientNutrition = ingredientNutrition;
         this.recipes = recipes;
         this.recognition = recognition;
         this.tts = tts;
@@ -50,6 +53,21 @@ class RecipeApi {
     Map<?, ?> match(@RequestBody JsonNode body) throws IOException {
         if (!(body instanceof ObjectNode input)) throw RecipeService.bad();
         return recipes.recommend(input.deepCopy().put("mode", "stored"));
+    }
+
+    @PostMapping("/recipes/nutrition")
+    ObjectNode nutrition(@RequestBody JsonNode body) {
+        if (
+            !(body instanceof ObjectNode recipe) ||
+            !recipe.path("ingredients").isArray() ||
+            recipe.path("ingredients").size() > 60 ||
+            !recipe.path("seasonings").isArray() ||
+            recipe.path("seasonings").size() > 60 ||
+            !RecipeService.number(recipe.path("servings"), 1, 12)
+        ) throw RecipeService.bad();
+        var result = recipe.deepCopy();
+        ingredientNutrition.calculate(result);
+        return result;
     }
 
     @PostMapping("/explain")

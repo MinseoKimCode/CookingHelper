@@ -254,7 +254,7 @@ export function useAppState() {
       servings,
       rating,
       memo: memo.trim().slice(0, 300),
-      calories: recipe.calories,
+      calories: recipe.nutritionCalculation?.status === 'complete' ? recipe.calories : undefined,
     };
     setLogs((current) => [entry, ...current].slice(0, 500));
   }

@@ -77,7 +77,9 @@ export function RecipeCard({
     recipe.source === 'public' ? '식약처' : '',
     `${recipe.time}분`,
     cuisineOptions.find((c) => c.value === recipe.cuisine)?.label,
-    recipe.calories ? `${recipe.source === 'public' ? '원본 ' : ''}${recipe.calories}kcal` : '',
+    recipe.nutritionCalculation?.status === 'complete' && recipe.calories
+      ? `약 ${recipe.calories}kcal`
+      : '',
   ]
     .filter(Boolean)
     .join(' · ');

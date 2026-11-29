@@ -6,6 +6,8 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -33,6 +35,8 @@ class RecipeStats {
     private final DocumentDatabase database;
     private final Moderation moderation;
     private final DietFilter dietFilter;
+    private final IngredientNutrition ingredientNutrition;
+    private boolean nutritionRefreshed;
     // One counted view per viewer and recipe every 30 minutes keeps rankings from being inflated by reopening.
     private final Map<String, Long> recentViews = new ConcurrentHashMap<>();
 
@@ -41,17 +45,20 @@ class RecipeStats {
         DocumentDatabase database,
         Moderation moderation,
         DietFilter dietFilter,
+        IngredientNutrition ingredientNutrition,
         @Value("${RECIPE_STATS_STORAGE:.recipe-stats}") String directory
     ) {
         this.json = json;
         this.database = database;
         this.moderation = moderation;
         this.dietFilter = dietFilter;
+        this.ingredientNutrition = ingredientNutrition;
         this.directory = Path.of(directory);
     }
 
     /** Called by the recommendation API so only server-reviewed recipes can appear in rankings. */
     synchronized void remember(ObjectNode recipe) throws IOException {
+        ingredientNutrition.calculate(recipe);
         Files.createDirectories(directory);
         var entry = json.createObjectNode();
         entry.set("recipe", recipe.deepCopy());
@@ -67,6 +74,7 @@ class RecipeStats {
      * An existing copy saved before starters had photos only gains the photo.
      */
     synchronized boolean seed(ObjectNode recipe) throws IOException {
+        ingredientNutrition.calculate(recipe);
         String id = recipe.path("id").asString();
         if (!id.matches(ID)) return false;
         var existing = store().read(id);
@@ -76,6 +84,13 @@ class RecipeStats {
         }
         var saved = (ObjectNode) existing.path("recipe");
         boolean changed = false;
+        if ("public".equals(recipe.path("source").asString())) {
+            for (String field : List.of("ingredients", "seasonings")) {
+                if (Objects.equals(saved.get(field), recipe.get(field))) continue;
+                saved.set(field, recipe.get(field).deepCopy());
+                changed = true;
+            }
+        }
         if (!saved.has("photo") && recipe.has("photo")) {
             saved.set("photo", recipe.get("photo").deepCopy());
             changed = true;
@@ -89,9 +104,15 @@ class RecipeStats {
             saved.put("level", recipe.path("level").asInt());
             changed = true;
         }
-        if ("public".equals(recipe.path("source").asString(""))) {
+        {
             // Refresh corrected nutrition in existing catalogs, preserving views/reviews/hidden state.
-            for (String field : List.of("calories", "nutrition", "nutritionInfo", "diet")) {
+            for (String field : List.of(
+                "calories",
+                "nutrition",
+                "nutritionInfo",
+                "nutritionCalculation",
+                "diet"
+            )) {
                 if (Objects.equals(saved.get(field), recipe.get(field))) continue;
                 if (recipe.has(field)) saved.set(field, recipe.get(field).deepCopy());
                 else saved.remove(field);
@@ -106,12 +127,25 @@ class RecipeStats {
         return database.open(directory, "(?:" + ID + "|channels)");
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    synchronized void refreshNutrition() throws IOException {
+        if (nutritionRefreshed) return;
+        for (var entry : all()) {
+            var recipe = (ObjectNode) entry.path("recipe");
+            if (recipe.path("nutritionCalculation").path("version").asInt() == 1) continue;
+            ingredientNutrition.calculate(recipe);
+            save(recipe.path("id").asString(), entry);
+        }
+        nutritionRefreshed = true;
+    }
+
     private ObjectNode read(String id) throws IOException {
         if (!id.matches(ID)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var entry = store().read(id);
         if (
             entry == null || entry.path("hidden").asBoolean(false)
         ) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        ingredientNutrition.calculate((ObjectNode) entry.path("recipe"));
         return entry;
     }
 
@@ -181,18 +215,24 @@ class RecipeStats {
             !(cuisine.equals("all") || RecipeVocabulary.CUISINES.contains(cuisine)) ||
             !Set.of("", "video", "ai").contains(source)
         ) throw RecipeService.bad();
+        refreshNutrition();
         var store = store();
         synchronized (store) {
-            return store
+            var result = store
                 .recipes()
                 .catalog(q, cuisine, maxTime, level, caloriesMax, source, sort, page, size, keep);
+            for (var row : result.path("recipes"))
+                ingredientNutrition.calculate((ObjectNode) row.path("recipe"));
+            return result;
         }
     }
 
     List<ObjectNode> recommendationCandidates() throws IOException {
         var store = store();
         synchronized (store) {
-            return store.recipes().recommendationCandidates();
+            var recipes = store.recipes().recommendationCandidates();
+            recipes.forEach(ingredientNutrition::calculate);
+            return recipes;
         }
     }
 

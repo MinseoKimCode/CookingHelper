@@ -17,6 +17,7 @@ export type Theme = '' | 'taste' | 'seasonal' | 'budget';
 export type Diet = 'none' | 'vegetarian' | 'vegan' | 'lowcal' | 'highprotein';
 export type Tab = 'pantry' | 'recipes' | 'saved' | 'kitchen' | 'community';
 export interface Ingredient {
+  nutritionName?: string;
   name: string;
   amount: number;
   unit: string;
@@ -78,6 +79,34 @@ export interface Recipe {
   cost?: number;
   /** AI values are per serving; public values retain the source's portion basis. */
   nutrition?: Nutrition;
+  nutritionCalculation?: {
+    version: number;
+    status: 'complete' | 'partial';
+    servings: number;
+    matched: number;
+    count: number;
+    source: { name: string; url: string; license: string };
+    subtotal: Nutrition & { calories: number };
+    ingredients: {
+      name: string;
+      amount: number;
+      unit: string;
+      grams?: number;
+      weightEstimated?: boolean;
+      weightReference?: {
+        grams: number;
+        samples: number;
+        min: number;
+        max: number;
+        references: { recipe: string; id: string }[];
+      };
+      foodCode?: string;
+      foodName?: string;
+      total?: Nutrition & { calories: number };
+      status: 'matched' | 'missing';
+    }[];
+    missing: { name: string; reason: string }[];
+  };
   nutritionInfo?: {
     source: 'mfds';
     basis: 'source';

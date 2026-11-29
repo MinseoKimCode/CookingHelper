@@ -1,139 +1,116 @@
-import React from 'react';
-import { Text, View } from 'react-native';
-import { MonsterSays } from './MonsterHelper';
+import React, { useState } from 'react';
+import { Linking, Text, View } from 'react-native';
+import type { Recipe } from '../types';
 import { colors, ui } from '../theme';
-import { calorieSplit, dailyShare, nutritionTip, type Nutrition } from '../nutrition';
+import { Button } from './ui';
 
-const tones = { carbs: '#F2B84B', protein: colors.green, fat: '#E58C6A' } as const;
-
-function Row({
-  label,
-  value,
-  share,
-  warn,
-}: {
-  label: string;
-  value: string;
-  share?: number;
-  warn?: boolean;
-}) {
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={ui.text}>{label}</Text>
-        <Text style={[ui.text, { fontVariant: ['tabular-nums'] }]}>
-          {value}
-          {share !== undefined && (
-            <Text style={[ui.muted, warn && { color: colors.danger, fontWeight: '600' }]}>
-              {`  하루의 ${share}%`}
-            </Text>
-          )}
-        </Text>
-      </View>
-      {share !== undefined && (
-        <View
-          accessibilityRole="progressbar"
-          accessibilityLabel={`${label} 하루 기준의 ${share}퍼센트`}
-          style={{ height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' }}
-        >
-          <View
-            style={{
-              height: 6,
-              width: `${Math.min(100, share)}%`,
-              backgroundColor: warn ? colors.danger : colors.green,
-            }}
-          />
-        </View>
-      )}
-    </View>
-  );
-}
-
-/**
- * Per-serving nutrition in Hankki's style: plain rows against the daily reference,
- * a calorie split bar, and the monster pointing out the one thing worth acting on.
- */
+/** Traceable ingredient sums, never an AI-generated recipe nutrition total. */
 export function NutritionCard({
-  nutrition,
-  calories,
-  publicSource = false,
-  sourceWeight,
+  calculation,
+  servings,
 }: {
-  nutrition: Nutrition;
-  calories?: number;
-  publicSource?: boolean;
-  sourceWeight?: string;
+  calculation: NonNullable<Recipe['nutritionCalculation']>;
+  servings: number;
 }) {
-  const share = dailyShare(nutrition);
-  const split = calorieSplit(nutrition);
-  const tip = nutritionTip(nutrition);
+  const [expanded, setExpanded] = useState(false);
+  const complete = calculation.status === 'complete';
+  const divisor = complete ? Math.max(1, calculation.servings) : 1;
+  const scale = complete ? 1 : servings / Math.max(1, calculation.servings);
+  const value = (number: number) => Math.round((number / divisor) * scale * 10) / 10;
+  const contribution = (number = 0) =>
+    Math.round(((number * servings) / Math.max(1, calculation.servings)) * 100) / 100;
   return (
-    <View style={[ui.card, { gap: 12 }]}>
-      <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}
-      >
-        <Text style={ui.label}>영양 정보</Text>
-        <Text
-          style={ui.muted}
-        >{`${publicSource ? '원본 제공량' : '1인분'}${calories ? ` · ${calories}kcal` : ''}${publicSource ? '' : ' · 추정'}`}</Text>
+    <View style={ui.card}>
+      <View style={{ gap: 4 }}>
+        <Text style={ui.heading}>재료로 계산한 영양</Text>
+        <Text style={ui.muted}>
+          {complete ? '1인분 · 재료 합산 추정' : `전체 ${servings}인분 중 계산 가능한 재료의 소계`}
+        </Text>
+        {calculation.matched > 0 ? (
+          <>
+            <Text style={[ui.text, { color: colors.green }]}>
+              약 {value(calculation.subtotal.calories)}kcal
+            </Text>
+            <Text style={ui.text}>
+              탄수화물 {value(calculation.subtotal.carbs)}g · 단백질{' '}
+              {value(calculation.subtotal.protein)}g
+            </Text>
+            <Text style={ui.text}>
+              지방 {value(calculation.subtotal.fat)}g · 나트륨 {value(calculation.subtotal.sodium)}
+              mg
+            </Text>
+          </>
+        ) : (
+          <Text style={ui.muted}>
+            현재는 중량과 표준 식품이 연결된 재료가 없어 소계를 계산할 수 없어요.
+          </Text>
+        )}
       </View>
-      <View style={{ gap: 6 }}>
-        <View
-          accessibilityLabel={`열량 비율 탄수화물 ${split.carbs}, 단백질 ${split.protein}, 지방 ${split.fat}퍼센트`}
-          style={{ flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden' }}
-        >
-          {(['carbs', 'protein', 'fat'] as const).map((key) =>
-            split[key] > 0 ? (
-              <View key={key} style={{ flex: split[key], backgroundColor: tones[key] }} />
-            ) : null,
-          )}
-        </View>
-        <View style={{ flexDirection: 'row', gap: 12, flexWrap: 'wrap' }}>
-          {(
-            [
-              ['carbs', '탄수화물'],
-              ['protein', '단백질'],
-              ['fat', '지방'],
-            ] as const
-          ).map(([key, label]) => (
-            <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tones[key] }} />
-              <Text style={[ui.muted, { fontSize: 12 }]}>{`${label} ${split[key]}%`}</Text>
-            </View>
+      {!complete && (
+        <Text style={ui.error}>
+          재료 {calculation.count}개 중 {calculation.matched}개만 계산됐어요. 이 소계는 한 끼 전체의
+          영양정보가 아니에요.
+        </Text>
+      )}
+      {calculation.missing.length > 0 && (
+        <View style={{ gap: 3 }}>
+          {calculation.missing.map((item, index) => (
+            <Text key={`${item.name}-${index}`} style={ui.muted}>
+              미포함 · {item.name}: {item.reason}
+            </Text>
           ))}
         </View>
-      </View>
-      <Row
-        label="탄수화물"
-        value={`${nutrition.carbs}g`}
-        share={publicSource ? undefined : share.carbs}
-      />
-      <Row
-        label="단백질"
-        value={`${nutrition.protein}g`}
-        share={publicSource ? undefined : share.protein}
-      />
-      <Row label="지방" value={`${nutrition.fat}g`} share={publicSource ? undefined : share.fat} />
-      <Row
-        label="나트륨"
-        value={`${nutrition.sodium.toLocaleString()}mg`}
-        share={publicSource ? undefined : share.sodium}
-        warn={!publicSource && share.sodium >= 40}
-      />
-      {!publicSource && (
-        <MonsterSays
-          mood={tip.mood}
-          size={64}
-          title={tip.title}
-          message={tip.message}
-          tone="tint"
-        />
       )}
-      <Text style={[ui.muted, { fontSize: 11 }]}>
-        {publicSource
-          ? `식약처 원본에 제공된 수치예요.${sourceWeight ? ` 원본 1인분 중량: ${sourceWeight}g.` : ' 원본에 1인분 중량이 제공되지 않았어요.'} 인분 변경으로 환산하지 않으며, 재료 분량과 기준이 다를 수 있어요.`
-          : '하루 기준은 성인 1일 영양성분 기준치(식약처)예요. AI가 재료와 분량으로 추정한 값이라 실제와 다를 수 있어요.'}
+      <Button small ghost onPress={() => setExpanded((value) => !value)}>
+        {expanded ? '계산 근거 접기' : '재료별 계산 근거 보기'}
+      </Button>
+      {expanded &&
+        calculation.ingredients
+          .filter((item) => item.status === 'matched')
+          .map((item, index) => (
+            <View
+              key={`${item.name}-${index}`}
+              style={{ gap: 2, paddingVertical: 6, borderTopWidth: 1, borderColor: colors.line }}
+            >
+              <Text style={ui.label}>
+                {item.name} ·{' '}
+                {Math.round(
+                  (((item.grams || 0) * servings) / Math.max(1, calculation.servings)) * 10,
+                ) / 10}
+                g{item.weightEstimated ? ' (원본 표기를 이용한 추정 중량)' : ''}
+              </Text>
+              <Text style={ui.muted}>
+                {item.foodName} · {item.foodCode}
+              </Text>
+              {item.weightReference && (
+                <Text style={ui.muted}>
+                  식약처 원본 환산 표기 {item.weightReference.samples}건 참고 · 예:{' '}
+                  {item.weightReference.references[0]?.recipe}
+                </Text>
+              )}
+              <Text style={ui.muted}>
+                전체 분량 약{' '}
+                {Math.round(
+                  (((item.total?.calories || 0) * servings) / Math.max(1, calculation.servings)) *
+                    10,
+                ) / 10}
+                kcal
+              </Text>
+              <Text style={ui.muted}>
+                탄수화물 {contribution(item.total?.carbs)}g · 단백질{' '}
+                {contribution(item.total?.protein)}g · 지방 {contribution(item.total?.fat)}g ·
+                나트륨 {contribution(item.total?.sodium)}mg
+              </Text>
+            </View>
+          ))}
+      <Text style={[ui.muted, { fontSize: 12 }]}>
+        가식부 100g당 표준 성분 × 재료 중량으로 계산했어요. 연결한 대표 식품은 실제 품종·제품과 다를
+        수 있고, 조리 중 영양 손실·기름 흡수·국물이나 양념을 남기는 양은 반영하지 않았어요.
       </Text>
+      <Button small ghost onPress={() => void Linking.openURL(calculation.source.url)}>
+        {calculation.source.name}
+      </Button>
+      <Text style={[ui.muted, { fontSize: 11 }]}>{calculation.source.license}</Text>
     </View>
   );
 }

@@ -89,18 +89,25 @@ export function parseNumber(text) {
   return Number.isFinite(n) ? n : null;
 }
 
-function cleanName(raw) {
+function cleanName(raw, preserveState = false) {
   // Section words glued to the first ingredient: "재료 단호박", "양념 다진 마늘".
   let name = raw
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^(주재료|부재료|재료|양념장|양념|소스|드레싱|고명|육수|반죽|만두소|속재료)\s+/, '');
+  if (preserveState) return name;
   for (const prefix of PREFIXES)
     if (name.startsWith(prefix) && name.length > prefix.length + 1) {
       name = name.slice(prefix.length).trim();
       break;
     }
   return name;
+}
+
+function ingredient(raw, amount, unit) {
+  const name = cleanName(raw);
+  const nutritionName = cleanName(raw, true);
+  return { name, amount, unit, ...(nutritionName !== name ? { nutritionName } : {}) };
 }
 
 /** One ingredient token like "연두부 75g(3/4모)" or "참깨 약간"; null for labels and dish names. */
@@ -115,7 +122,7 @@ export function parseIngredient(token) {
   t = t.replace(/,$/, '').trim();
   if (!t) return null;
   const little = t.match(/^(.+?)\s+(약간|조금|적당량|적당히|소량)$/);
-  if (little) return { name: cleanName(little[1]), amount: 1, unit: '약간' };
+  if (little) return ingredient(little[1], 1, '약간');
   const units = UNITS.join('|');
   // The other half of the DB writes "돼지고기(50g)" or "닭고기(가슴살, 120g)".
   const inParens = t.match(
@@ -129,11 +136,11 @@ export function parseIngredient(token) {
     if (amount && name && !/\d/.test(name) && name.length <= 20) {
       let unit = inParens[3] || '개';
       unit = UNIT_ALIASES[unit] || unit;
-      return { name, amount: Math.round(amount * 100) / 100, unit };
+      return ingredient(inParens[1], Math.round(amount * 100) / 100, unit);
     }
   }
   const littleInParens = t.match(/^([^()]+?)\s*\((약간|조금|적당량|적당히|소량)\)$/);
-  if (littleInParens) return { name: cleanName(littleInParens[1]), amount: 1, unit: '약간' };
+  if (littleInParens) return ingredient(littleInParens[1], 1, '약간');
   // name, number, optional unit, optional (household measure)
   const m = t.match(
     new RegExp(
@@ -146,7 +153,15 @@ export function parseIngredient(token) {
   if (!amount || !name || /\d/.test(name) || name.length > 20) return null;
   let unit = m[3] || '개';
   unit = UNIT_ALIASES[unit] || unit;
-  return { name, amount: Math.round(amount * 100) / 100, unit };
+  const result = ingredient(m[1], Math.round(amount * 100) / 100, unit);
+  // Preserve explicit source equivalences such as 50g(1개), not guessed piece weights.
+  const measure = m[4]?.match(/^\(\s*([\d./½⅓⅔¼¾⅛]+)\s*([가-힣A-Za-z]+)\s*\)$/);
+  if (unit === 'g' && measure) {
+    const units = parseNumber(measure[1]);
+    if (units > 0)
+      result.referenceMeasure = { amount: units, unit: measure[2], grams: result.amount };
+  }
+  return result;
 }
 
 /** The ingredient text block → unique ingredients in order. */

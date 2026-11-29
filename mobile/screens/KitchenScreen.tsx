@@ -412,11 +412,6 @@ function CookingLog() {
           </View>
         ))}
       </View>
-      {!!stats.calories && (
-        <Text style={[ui.muted, { fontSize: 12 }]}>
-          이번 달 추정 {stats.calories.toLocaleString()}kcal
-        </Text>
-      )}
       {!app.logs.length && (
         <View style={s.empty}>
           <Text style={ui.label}>첫 요리를 기록해 볼까요?</Text>

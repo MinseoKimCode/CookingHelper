@@ -75,12 +75,19 @@ test('amounts in the 식약처 text become numbers and metric units', () => {
   assert.equal(parseNumber('1⅓'), 1 + 1 / 3);
   assert.equal(parseNumber('3/4'), 0.75);
   assert.equal(parseNumber('½'), 0.5);
-  assert.deepEqual(parseIngredient('연두부 75g(3/4모)'), { name: '연두부', amount: 75, unit: 'g' });
+  assert.deepEqual(parseIngredient('연두부 75g(3/4모)'), {
+    name: '연두부',
+    amount: 75,
+    unit: 'g',
+    referenceMeasure: { amount: 0.75, unit: '모', grams: 75 },
+  });
   assert.deepEqual(parseIngredient('물 300ml(1½컵)'), { name: '물', amount: 300, unit: 'ml' });
   assert.deepEqual(parseIngredient('참깨 약간'), { name: '참깨', amount: 1, unit: '약간' });
   // Modifiers are dropped so the fridge's 마늘 and 간장 match.
   assert.equal(parseIngredient('다진 마늘 2g(1/2쪽)').name, '마늘');
   assert.equal(parseIngredient('저염간장 3g(2/3작은술)').name, '간장');
+  assert.equal(parseIngredient('저염간장 3g(2/3작은술)').nutritionName, '저염간장');
+  assert.equal(parseIngredient('데친 시금치 20g').nutritionName, '데친 시금치');
   assert.equal(parseIngredient('생크림 13g(1큰술)').name, '생크림');
 });
 
