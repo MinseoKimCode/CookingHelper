@@ -35,7 +35,7 @@ const allergenValues = new Set(allergenOptions.map((option) => option.value));
  * settings.diet / settings.excluded, which the server uses to drop unsuitable recipes from
  * browsing, rankings, related dishes, the menu pick and AI recommendations.
  */
-export function DietSettings() {
+export function DietSettings({ embedded = false }: { embedded?: boolean }) {
   const app = useApp();
   const excluded = app.settings.excluded;
   const others = excluded.filter((name) => !allergenValues.has(name));
@@ -57,7 +57,13 @@ export function DietSettings() {
   const diet = app.settings.diet || 'none';
   const count = excluded.length;
   return (
-    <View style={ui.card}>
+    <View
+      style={
+        embedded
+          ? { gap: 16, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line }
+          : ui.card
+      }
+    >
       <View style={{ gap: 2 }}>
         <Text style={ui.heading}>식단 · 알레르기</Text>
         <Text style={ui.muted}>

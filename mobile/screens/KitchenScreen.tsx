@@ -1,5 +1,6 @@
 import { DataBackup } from '../components/DataBackup';
 import { DietSettings } from '../components/DietSettings';
+import { FridgeStrip } from '../components/Fridge';
 import { ModerationPanel } from '../components/ModerationPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -7,13 +8,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
 import { Button, Field } from '../components/ui';
-import { useKitchen } from '../state/AppProvider';
+import { useKitchen, useRecommendations } from '../state/AppProvider';
 import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
 import { ingredientInfo } from '../ingredientInfo';
 import { colors, ui } from '../theme';
-import type { VideoAnalysis } from '../types';
+import { dietOptions, type VideoAnalysis } from '../types';
 
 function ShoppingList() {
   const app = useKitchen();
@@ -117,11 +118,12 @@ function ShoppingList() {
           </Pressable>
         )}
       </View>
+      <Text style={ui.muted}>부족한 재료를 모아두고, 구매한 뒤 냉장고에 넣어 주세요.</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TextInput
           style={[ui.input, { flex: 1, minWidth: 0 }]}
           accessibilityLabel="장보기 재료 입력"
-          placeholder="예: 대파, 두부 1모"
+          placeholder="살 재료 한 가지 · 예: 두부"
           placeholderTextColor={colors.muted}
           value={draft}
           onChangeText={setDraft}
@@ -133,9 +135,16 @@ function ShoppingList() {
         </Button>
       </View>
       {!list.length && (
-        <Text style={ui.muted}>
-          레시피의 부족한 재료나 유튜브 영상 재료를 담으면 여기에 모여요.
-        </Text>
+        <View style={s.empty}>
+          <Ionicons name="basket-outline" size={28} color={colors.green} />
+          <Text style={ui.label}>필요한 재료가 생기면 여기에 모아요</Text>
+          <Text style={[ui.muted, { textAlign: 'center' }]}>
+            직접 추가하거나 레시피에서 부족한 재료를 담을 수 있어요.
+          </Text>
+          <Button small secondary onPress={() => app.setTab('recipes')}>
+            만들 요리 둘러보기
+          </Button>
+        </View>
       )}
       {open.length > 0 && <View>{open.map(row)}</View>}
       {list.length > 0 && !open.length && (
@@ -365,7 +374,11 @@ function CookingLog() {
     <View style={ui.card}>
       <View style={{ gap: 2 }}>
         <Text style={ui.heading}>요리 기록</Text>
-        <Text style={ui.muted}>{facts.join(' · ')}</Text>
+        <Text style={ui.muted}>
+          {app.logs.length
+            ? `이번 달 ${stats.month}번 · ${facts.join(' · ')}`
+            : '완성한 요리와 나의 만족도를 차곡차곡 모아요.'}
+        </Text>
       </View>
       {/* This week at a glance: a pan on each day something was cooked. */}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -406,7 +419,19 @@ function CookingLog() {
         </Text>
       )}
       {!app.logs.length && (
-        <Text style={ui.muted}>레시피에서 요리를 완성하면 날짜와 만족도가 자동으로 기록돼요.</Text>
+        <View style={s.empty}>
+          <Text style={ui.label}>첫 요리를 기록해 볼까요?</Text>
+          <Text style={[ui.muted, { textAlign: 'center' }]}>
+            레시피의 조리 순서를 따라가고 ‘요리 완성’을 누르면 여기에 남아요.
+          </Text>
+          <Button
+            small
+            secondary
+            onPress={() => app.setTab(app.saved.length ? 'saved' : 'recipes')}
+          >
+            {app.saved.length ? '저장한 레시피에서 시작하기' : '첫 요리 고르러 가기'}
+          </Button>
+        </View>
       )}
       {(all ? app.logs : app.logs.slice(0, 3)).map((log) => {
         const recipe = app.saved.find((r) => r.id === log.recipeId);
@@ -446,38 +471,113 @@ function CookingLog() {
 
 function KitchenScreenContent() {
   const app = useKitchen();
-  const stats = cookStats(app.logs, localToday());
+  const { searching } = useRecommendations();
+  const [dietOpen, setDietOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
   const toBuy = (app.settings.shopping || []).filter((item) => !item.checked).length;
+  const ingredients = app.settings.ingredients;
+  const diet = dietOptions.find((option) => option.value === (app.settings.diet || 'none'));
+  const excluded = app.settings.excluded;
   return (
     <LayoutScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
       <SectionCover
         title="내 주방"
-        detail="장보기부터 요리 기록까지 한곳에서."
+        detail="먹는 기준을 정하고, 장보고, 만든 요리를 기록해요."
         icon="basket-outline"
       />
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {(
-          [
-            ['🛒', `${toBuy}개`, '살 재료'],
-            ['🍳', `${stats.month}번`, '이번 달 요리'],
-            ['🔥', `${stats.streak}일`, '연속 요리'],
-          ] as const
-        ).map(([emoji, value, label]) => (
-          <View key={label} style={s.summary}>
-            <Text style={{ fontSize: 22 }}>{emoji}</Text>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{value}</Text>
-            <Text style={[ui.muted, { fontSize: 12 }]} numberOfLines={1}>
-              {label}
+      <View style={s.today}>
+        <View style={{ gap: 4 }}>
+          <Text style={s.eyebrow}>오늘의 주방</Text>
+          <Text style={ui.heading}>
+            {ingredients.length
+              ? '있는 재료로 한 끼 준비해요'
+              : '냉장고에 있는 재료부터 알려주세요'}
+          </Text>
+          <Text style={ui.muted}>
+            {ingredients.length
+              ? `${app.settings.servings}인분 기준으로 식단과 제외 재료를 반영해 요리를 찾아요.`
+              : '재료를 등록하면 만들 수 있는 요리와 부족한 재료를 찾을 수 있어요.'}
+          </Text>
+        </View>
+        <FridgeStrip
+          names={ingredients}
+          stock={app.settings.stock || []}
+          onOpen={() => app.setTab('pantry')}
+        />
+        <Button
+          icon={ingredients.length ? 'sparkles-outline' : 'add'}
+          busy={searching}
+          onPress={() => (ingredients.length ? void app.recommend() : app.setTab('pantry'))}
+        >
+          {ingredients.length ? '이 재료로 요리 추천받기' : '냉장고 재료 등록하기'}
+        </Button>
+      </View>
+      <View style={ui.card}>
+        <Pressable
+          accessibilityRole="button"
+          aria-expanded={dietOpen}
+          accessibilityLabel="내 식단 · 알레르기 설정"
+          onPress={() => setDietOpen((value) => !value)}
+          style={s.settingRow}
+        >
+          <Ionicons name="leaf-outline" size={24} color={colors.green} />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={ui.label}>내 식단 · 알레르기</Text>
+            <Text style={ui.text}>{diet?.label || '제한 없음'}</Text>
+            <Text style={ui.muted}>
+              {excluded.length
+                ? `${excluded.join(', ')} 제외`
+                : '피해야 할 재료가 있다면 등록해 주세요.'}
             </Text>
           </View>
-        ))}
+          <Ionicons
+            name={dietOpen ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={colors.green}
+          />
+        </Pressable>
+        {!dietOpen && (
+          <Text style={ui.muted}>펼쳐서 변경하면 둘러보기와 추천에 바로 반영돼요.</Text>
+        )}
+        {dietOpen && <DietSettings embedded />}
+      </View>
+      <View style={s.sectionHeading}>
+        <Text accessibilityRole="header" style={ui.heading}>
+          다음 장보기 준비
+        </Text>
+        <Text style={ui.muted}>
+          {toBuy ? `아직 살 재료 ${toBuy}개가 있어요.` : '만들 요리에 필요한 것만 챙겨요.'}
+        </Text>
       </View>
       <ShoppingList />
-      <CookingLog />
       <VideoShopping />
-      <Text style={s.group}>설정</Text>
-      <DietSettings />
-      <DataBackup />
+      <View style={s.sectionHeading}>
+        <Text accessibilityRole="header" style={ui.heading}>
+          내가 만든 한 끼
+        </Text>
+        <Text style={ui.muted}>어떤 요리가 좋았는지 돌아보고 다음에도 만들어 보세요.</Text>
+      </View>
+      <CookingLog />
+      <View style={ui.card}>
+        <Pressable
+          accessibilityRole="button"
+          aria-expanded={backupOpen}
+          onPress={() => setBackupOpen((value) => !value)}
+          style={s.settingRow}
+        >
+          <Ionicons name="download-outline" size={22} color={colors.muted} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={ui.label}>주방 데이터 보관하기</Text>
+            <Text style={ui.muted}>재료·저장한 레시피·요리 기록을 파일로 백업해요.</Text>
+          </View>
+          <Ionicons
+            name={backupOpen ? 'chevron-up' : 'chevron-down'}
+            size={18}
+            color={colors.muted}
+          />
+        </Pressable>
+        {backupOpen && <DataBackup />}
+      </View>
       {/* Admin-only, so it sits at the very bottom as a quiet link rather than its own card. */}
       <ModerationPanel />
     </LayoutScrollView>
@@ -487,20 +587,16 @@ function KitchenScreenContent() {
 export const KitchenScreen = React.memo(KitchenScreenContent);
 
 const s = StyleSheet.create({
-  summary: {
-    flex: 1,
+  today: { ...ui.card, backgroundColor: colors.light, gap: 20 },
+  eyebrow: { fontSize: 13, fontWeight: '700', color: colors.green },
+  sectionHeading: { gap: 4, paddingHorizontal: 4, marginTop: 16 },
+  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
+  empty: {
     alignItems: 'center',
-    gap: 1,
-    paddingVertical: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-  },
-  group: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.muted,
-    paddingHorizontal: 4,
-    marginTop: 8,
+    gap: 8,
+    padding: 16,
+    backgroundColor: colors.fill,
+    borderRadius: 14,
   },
   shopRow: {
     flexDirection: 'row',
