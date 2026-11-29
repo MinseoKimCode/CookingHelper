@@ -89,6 +89,15 @@ class RecipeStats {
             saved.put("level", recipe.path("level").asInt());
             changed = true;
         }
+        if ("public".equals(recipe.path("source").asString(""))) {
+            // Refresh corrected nutrition in existing catalogs, preserving views/reviews/hidden state.
+            for (String field : List.of("calories", "nutrition", "nutritionInfo", "diet")) {
+                if (Objects.equals(saved.get(field), recipe.get(field))) continue;
+                if (recipe.has(field)) saved.set(field, recipe.get(field).deepCopy());
+                else saved.remove(field);
+                changed = true;
+            }
+        }
         if (changed) save(id, existing);
         return false;
     }

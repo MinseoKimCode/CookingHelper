@@ -317,6 +317,43 @@ export function difficulty(steps, ingredientCount, time) {
   return score >= 5 ? 2 : score >= 2 ? 1 : 0;
 }
 
+/** Keep source values verbatim; a consistency check cannot repair or certify nutrition. */
+export function publicNutrition(row) {
+  const fields = {
+    calories: 'INFO_ENG',
+    carbs: 'INFO_CAR',
+    protein: 'INFO_PRO',
+    fat: 'INFO_FAT',
+    sodium: 'INFO_NA',
+  };
+  const raw = Object.fromEntries(
+    Object.entries(fields).map(([name, field]) => [name, String(row[field] ?? '').trim()]),
+  );
+  const info = {
+    source: 'mfds',
+    basis: 'source',
+    status: 'available',
+    sourceWeight: String(row.INFO_WGT || '').trim(),
+    raw,
+  };
+  if (Object.values(raw).some((value) => value === ''))
+    return { nutritionInfo: { ...info, status: 'withheld', reason: 'missing' } };
+  const values = Object.fromEntries(
+    Object.entries(raw).map(([name, value]) => [name, Number(value)]),
+  );
+  if (
+    Object.values(values).some((value) => !Number.isFinite(value) || value < 0) ||
+    values.calories <= 0
+  )
+    return { nutritionInfo: { ...info, status: 'withheld', reason: 'invalid' } };
+  const { calories, ...nutrition } = values;
+  const computed = nutrition.carbs * 4 + nutrition.protein * 4 + nutrition.fat * 9;
+  // Allow rounding/fibre differences; only flag large mismatches, never rescale to force a fit.
+  if (Math.abs(computed - calories) > Math.max(30, calories * 0.25))
+    return { nutritionInfo: { ...info, status: 'withheld', reason: 'energy-mismatch' } };
+  return { calories, nutrition, nutritionInfo: info };
+}
+
 /** One COOKRCP01 row → app recipe, or null when it has no usable ingredients or steps. */
 export function convertRow(row) {
   const name = String(row.RCP_NM || '').trim();
@@ -335,8 +372,9 @@ export function convertRow(row) {
   // One serving unless the text says "2인분 기준"; the catalog is written for 2.
   const servings = Number(String(row.RCP_PARTS_DTLS || '').match(/(\d+)\s*인분/)?.[1]) || 1;
   const scale = 2 / Math.min(Math.max(servings, 1), 8);
-  const kcal = Number(row.INFO_ENG);
-  const protein = Number(row.INFO_PRO);
+  const nutrients = publicNutrition(row);
+  const kcal = nutrients.calories;
+  const protein = nutrients.nutrition?.protein;
   const diet = [];
   if (!hasAny(names, ANIMAL)) diet.push(hasAny(names, ANIMAL_PRODUCT) ? '채식' : '비건');
   if (!hasAny(names, ANIMAL) && !hasAny(names, ANIMAL_PRODUCT)) diet.push('채식');
@@ -356,12 +394,6 @@ export function convertRow(row) {
     .trim();
   const hashtag = String(row.HASH_TAG || '').trim();
   const photo = String(row.ATT_FILE_NO_MAIN || row.ATT_FILE_NO_MK || '').trim();
-  const nutrition = {
-    carbs: Number(row.INFO_CAR) || 0,
-    protein: Number(row.INFO_PRO) || 0,
-    fat: Number(row.INFO_FAT) || 0,
-    sodium: Number(row.INFO_NA) || 0,
-  };
   return {
     name,
     subtitle: hashtag ? `${hashtag}(으)로 만드는 ${category}` : `${method} 요리 · ${category}`,
@@ -372,8 +404,7 @@ export function convertRow(row) {
     prepTime: steps[0]?.title === '재료 손질' ? steps[0].minutes : 0,
     restTime: steps.filter((s) => s.passive).reduce((sum, s) => sum + s.minutes, 0),
     level: difficulty(steps, ingredients.length, time),
-    ...(kcal >= 30 && kcal <= 3000 ? { calories: Math.round(kcal) } : {}),
-    ...(nutrition.carbs + nutrition.protein + nutrition.fat > 0 ? { nutrition } : {}),
+    ...nutrients,
     diet: [...new Set(diet)],
     allergens: [],
     tools: [{ name: TOOLS[method] || '볼', required: true }],

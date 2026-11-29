@@ -14,7 +14,7 @@ function Row({
 }: {
   label: string;
   value: string;
-  share: number;
+  share?: number;
   warn?: boolean;
 }) {
   return (
@@ -23,24 +23,28 @@ function Row({
         <Text style={ui.text}>{label}</Text>
         <Text style={[ui.text, { fontVariant: ['tabular-nums'] }]}>
           {value}
-          <Text style={[ui.muted, warn && { color: colors.danger, fontWeight: '600' }]}>
-            {`  하루의 ${share}%`}
-          </Text>
+          {share !== undefined && (
+            <Text style={[ui.muted, warn && { color: colors.danger, fontWeight: '600' }]}>
+              {`  하루의 ${share}%`}
+            </Text>
+          )}
         </Text>
       </View>
-      <View
-        accessibilityRole="progressbar"
-        accessibilityLabel={`${label} 하루 기준의 ${share}퍼센트`}
-        style={{ height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' }}
-      >
+      {share !== undefined && (
         <View
-          style={{
-            height: 6,
-            width: `${Math.min(100, share)}%`,
-            backgroundColor: warn ? colors.danger : colors.green,
-          }}
-        />
-      </View>
+          accessibilityRole="progressbar"
+          accessibilityLabel={`${label} 하루 기준의 ${share}퍼센트`}
+          style={{ height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' }}
+        >
+          <View
+            style={{
+              height: 6,
+              width: `${Math.min(100, share)}%`,
+              backgroundColor: warn ? colors.danger : colors.green,
+            }}
+          />
+        </View>
+      )}
     </View>
   );
 }
@@ -52,9 +56,13 @@ function Row({
 export function NutritionCard({
   nutrition,
   calories,
+  publicSource = false,
+  sourceWeight,
 }: {
   nutrition: Nutrition;
   calories?: number;
+  publicSource?: boolean;
+  sourceWeight?: string;
 }) {
   const share = dailyShare(nutrition);
   const split = calorieSplit(nutrition);
@@ -65,7 +73,9 @@ export function NutritionCard({
         style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}
       >
         <Text style={ui.label}>영양 정보</Text>
-        <Text style={ui.muted}>{`1인분${calories ? ` · ${calories}kcal` : ''} · 추정`}</Text>
+        <Text
+          style={ui.muted}
+        >{`${publicSource ? '원본 제공량' : '1인분'}${calories ? ` · ${calories}kcal` : ''}${publicSource ? '' : ' · 추정'}`}</Text>
       </View>
       <View style={{ gap: 6 }}>
         <View
@@ -93,19 +103,36 @@ export function NutritionCard({
           ))}
         </View>
       </View>
-      <Row label="탄수화물" value={`${nutrition.carbs}g`} share={share.carbs} />
-      <Row label="단백질" value={`${nutrition.protein}g`} share={share.protein} />
-      <Row label="지방" value={`${nutrition.fat}g`} share={share.fat} />
+      <Row
+        label="탄수화물"
+        value={`${nutrition.carbs}g`}
+        share={publicSource ? undefined : share.carbs}
+      />
+      <Row
+        label="단백질"
+        value={`${nutrition.protein}g`}
+        share={publicSource ? undefined : share.protein}
+      />
+      <Row label="지방" value={`${nutrition.fat}g`} share={publicSource ? undefined : share.fat} />
       <Row
         label="나트륨"
         value={`${nutrition.sodium.toLocaleString()}mg`}
-        share={share.sodium}
-        warn={share.sodium >= 40}
+        share={publicSource ? undefined : share.sodium}
+        warn={!publicSource && share.sodium >= 40}
       />
-      <MonsterSays mood={tip.mood} size={64} title={tip.title} message={tip.message} tone="tint" />
+      {!publicSource && (
+        <MonsterSays
+          mood={tip.mood}
+          size={64}
+          title={tip.title}
+          message={tip.message}
+          tone="tint"
+        />
+      )}
       <Text style={[ui.muted, { fontSize: 11 }]}>
-        하루 기준은 성인 1일 영양성분 기준치(식약처)예요. AI가 재료와 분량으로 추정한 값이라 실제와
-        다를 수 있어요.
+        {publicSource
+          ? `식약처 원본에 제공된 수치예요.${sourceWeight ? ` 원본 1인분 중량: ${sourceWeight}g.` : ' 원본에 1인분 중량이 제공되지 않았어요.'} 인분 변경으로 환산하지 않으며, 재료 분량과 기준이 다를 수 있어요.`
+          : '하루 기준은 성인 1일 영양성분 기준치(식약처)예요. AI가 재료와 분량으로 추정한 값이라 실제와 다를 수 있어요.'}
       </Text>
     </View>
   );

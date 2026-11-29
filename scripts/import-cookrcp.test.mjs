@@ -6,7 +6,70 @@ import {
   parseIngredients,
   parseNumber,
   parseStep,
+  publicNutrition,
 } from './import-cookrcp.mjs';
+
+test('public nutrition retains source precision and withholds missing or inconsistent values', () => {
+  const row = {
+    INFO_ENG: '205.1',
+    INFO_CAR: '35',
+    INFO_PRO: '3',
+    INFO_FAT: '6',
+    INFO_NA: '68.2',
+    INFO_WGT: '250',
+  };
+  const result = publicNutrition(row);
+  assert.equal(result.calories, 205.1);
+  assert.deepEqual(result.nutrition, { carbs: 35, protein: 3, fat: 6, sodium: 68.2 });
+  assert.equal(result.nutritionInfo.sourceWeight, '250');
+  assert.equal(result.nutritionInfo.basis, 'source');
+  for (const change of [
+    { INFO_PRO: '' },
+    { INFO_PRO: '-1' },
+    { INFO_NA: 'NaN' },
+    { INFO_FAT: 'Infinity' },
+    { INFO_ENG: '900' },
+  ]) {
+    const withheld = publicNutrition({ ...row, ...change });
+    assert.equal(withheld.nutritionInfo.status, 'withheld');
+    assert.equal(withheld.calories, undefined);
+    assert.equal(withheld.nutrition, undefined);
+  }
+  assert.equal(publicNutrition({ ...row, INFO_NA: '0' }).nutrition.sodium, 0);
+  // Actual API example: never multiply protein or overwrite the supplied energy to make it fit.
+  const inconsistent = publicNutrition({
+    INFO_ENG: '277.1',
+    INFO_CAR: '1.79',
+    INFO_PRO: '5.87',
+    INFO_FAT: '2.73',
+    INFO_NA: '776.6',
+  });
+  assert.equal(inconsistent.nutritionInfo.reason, 'energy-mismatch');
+  assert.equal(inconsistent.nutritionInfo.raw.protein, '5.87');
+});
+
+test('every bundled public nutrition value agrees with its preserved source and audit status', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const recipes = JSON.parse(await readFile('src/main/resources/public-recipes.json', 'utf8'));
+  for (const recipe of recipes) {
+    const info = recipe.nutritionInfo;
+    assert.ok(info, recipe.name);
+    const result = publicNutrition({
+      INFO_ENG: info.raw.calories,
+      INFO_CAR: info.raw.carbs,
+      INFO_PRO: info.raw.protein,
+      INFO_FAT: info.raw.fat,
+      INFO_NA: info.raw.sodium,
+      INFO_WGT: info.sourceWeight,
+    });
+    assert.deepEqual(recipe.nutrition, result.nutrition, recipe.name);
+    assert.equal(recipe.calories, result.calories, recipe.name);
+    assert.equal(info.status, result.nutritionInfo.status, recipe.name);
+    if (info.status === 'withheld') {
+      assert.ok(!recipe.diet.includes('저칼로리') && !recipe.diet.includes('고단백'), recipe.name);
+    }
+  }
+});
 
 test('amounts in the 식약처 text become numbers and metric units', () => {
   assert.equal(parseNumber('1⅓'), 1 + 1 / 3);

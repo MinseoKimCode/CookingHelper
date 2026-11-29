@@ -76,8 +76,15 @@ export interface Recipe {
   restTime?: number;
   calories?: number;
   cost?: number;
-  /** Per-serving AI estimate, kept by the server only when it adds up to the calories. */
+  /** AI values are per serving; public values retain the source's portion basis. */
   nutrition?: Nutrition;
+  nutritionInfo?: {
+    source: 'mfds';
+    basis: 'source';
+    status: 'available' | 'withheld';
+    reason?: 'missing' | 'invalid' | 'energy-mismatch';
+    sourceWeight?: string;
+  };
   /** Most expensive ingredient and its share (%) of the per-serving cost. */
   costTop?: { name: string; share: number };
   diet?: string[];

@@ -668,7 +668,11 @@ export function RecipeDetail({
           {!!recipe.calories && (
             <>
               {divider}
-              <Stat label="1인분" value={`${recipe.calories}kcal`} sub="추정" />
+              <Stat
+                label={recipe.source === 'public' ? '원본 제공량' : '1인분'}
+                value={`${recipe.calories}kcal`}
+                sub={recipe.source === 'public' ? '식약처 제공' : '추정'}
+              />
             </>
           )}
           {!!recipe.cost && (
@@ -724,7 +728,22 @@ export function RecipeDetail({
 
       {/* Summary → nutrition → 재료, then the rest of the recipe. */}
       {original.nutrition && (
-        <NutritionCard nutrition={original.nutrition} calories={original.calories} />
+        <NutritionCard
+          nutrition={original.nutrition}
+          calories={original.calories}
+          publicSource={original.source === 'public'}
+          sourceWeight={original.nutritionInfo?.sourceWeight}
+        />
+      )}
+      {original.nutritionInfo?.status === 'withheld' && (
+        <View style={ui.card}>
+          <Text style={ui.label}>영양 정보 표시 보류</Text>
+          <Text style={ui.muted}>
+            {original.nutritionInfo.reason === 'energy-mismatch'
+              ? '식약처 원본의 열량과 탄수화물·단백질·지방 수치가 서로 맞지 않아 표시를 보류했어요.'
+              : '식약처 원본의 영양 수치가 누락되었거나 유효하지 않아 표시를 보류했어요.'}
+          </Text>
+        </View>
       )}
 
       <Section
