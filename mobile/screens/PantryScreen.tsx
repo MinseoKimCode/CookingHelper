@@ -1,6 +1,6 @@
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Choice, Field, Section } from '../components/ui';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -9,7 +9,6 @@ import { api } from '../services/api';
 import { pickPhoto } from '../services/photos';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { Inventory } from '../components/Inventory';
-import { TutorialTarget } from '../components/TutorialTarget';
 import { RecognitionResult } from '../components/RecognitionResult';
 import { colors, ui } from '../theme';
 import {
@@ -32,26 +31,11 @@ export function PantryScreen() {
     setNotice,
     aiEnabled,
     reactGuide,
-    tutorial,
-    tutorialEvent,
     setTab,
   } = useApp();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const targetOffsets = useRef<Record<string, number>>({});
-  useEffect(() => {
-    if (!tutorial) return;
-    const timer = setTimeout(() => {
-      const offset = targetOffsets.current[tutorial.id];
-      if (offset === undefined) return;
-      scroll.current?.scrollTo({
-        y: Math.max(0, offset - 12),
-        animated: true,
-      });
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [tutorial?.id]);
   const [showPreferences, setShowPreferences] = useState(false);
-  const preferencesOpen = showPreferences || tutorial?.id === 'preferences';
+  const preferencesOpen = showPreferences;
   const [draft, setDraft] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -93,7 +77,6 @@ export function PantryScreen() {
     if (!names.length) return;
     updateSettings({ ingredients: merged });
     setDraft('');
-    tutorialEvent('ingredientsAdded');
     reactGuide({
       mood: 'happy',
       title: '재료를 기억했어요!',
@@ -137,7 +120,6 @@ export function PantryScreen() {
     updateSettings({ ingredients: merged });
     setPhoto(null);
     setRecognition(null);
-    tutorialEvent('ingredientsAdded');
     reactGuide({
       mood: 'happy',
       title: '사진 속 재료를 함께 확인했어요!',
@@ -157,12 +139,7 @@ export function PantryScreen() {
         title="내 냉장고"
         detail="가진 재료를 담아두면 맞춤 메뉴를 추천받을 수 있어요."
       />
-      <TutorialTarget
-        target="ingredients"
-        onLayout={(event) => {
-          targetOffsets.current.ingredients = event.nativeEvent.layout.y;
-        }}
-      >
+      <View>
         <Section
           title="재료"
           detail={
@@ -248,13 +225,8 @@ export function PantryScreen() {
             />
           )}
         </Section>
-      </TutorialTarget>
-      <TutorialTarget
-        target="recommend"
-        onLayout={(event) => {
-          targetOffsets.current.recommend = event.nativeEvent.layout.y;
-        }}
-      >
+      </View>
+      <View>
         <View style={{ gap: 8 }}>
           <Button
             icon="sparkles-outline"
@@ -279,7 +251,7 @@ export function PantryScreen() {
             </View>
           )}
         </View>
-      </TutorialTarget>
+      </View>
       {(settings.ingredients.length > 0 || !!settings.undoStock?.length) && <Inventory />}
       {openShopping.length > 0 && (
         <Section
@@ -292,16 +264,11 @@ export function PantryScreen() {
           onAction={() => setTab('kitchen')}
         />
       )}
-      <TutorialTarget
-        target="preferences"
-        onLayout={(event) => {
-          targetOffsets.current.preferences = event.nativeEvent.layout.y;
-        }}
-      >
+      <View>
         <View style={ui.card}>
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: preferencesOpen }}
+            aria-expanded={preferencesOpen}
             onPress={() => setShowPreferences((value) => !value)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
           >
@@ -428,7 +395,7 @@ export function PantryScreen() {
             </View>
           )}
         </View>
-      </TutorialTarget>
+      </View>
       {aiEnabled === false && (
         <Text style={ui.muted}>
           메뉴 추천·사진 인식·AI 질문에는 서버의 OpenAI API 연결이 필요해요. 저장한 요리와 기본 사용

@@ -123,6 +123,11 @@ class OpenAi {
     }
 
     byte[] photo(String description) {
+        return photo(description, "low", "완성된 요리 한 접시의 사실적인 음식 사진.");
+    }
+
+    /** `quality` is the Images API quality (low, medium, high); `style` leads the prompt. */
+    byte[] photo(String description, String quality, String style) {
         var response = call(
             "images/generations",
             Map.of(
@@ -131,14 +136,13 @@ class OpenAi {
                 "size",
                 "1024x1024",
                 "quality",
-                "low",
+                quality,
                 "output_format",
                 "jpeg",
                 "n",
                 1,
                 "prompt",
-                "완성된 요리 한 접시의 사실적인 음식 사진. 글자 없이, 아래 요리 데이터에 나온 재료만 표현하세요.\n" +
-                    description
+                style + " 글자 없이, 아래 요리 데이터에 나온 재료만 표현하세요.\n" + description
             )
         );
         var encoded = response.at("/data/0/b64_json").asString("");

@@ -1,4 +1,4 @@
-import type { CookLog, Recipe, ShoppingItem, Sort } from './types.ts';
+import type { CookLog, Recipe, ShoppingItem } from './types.ts';
 
 // Korean kitchen measures: 1큰술 = 15ml, 1작은술 = 5ml, 1컵 = 200ml (밥숟가락·종이컵 기준).
 const measures: Record<string, number> = {
@@ -70,16 +70,6 @@ export function shoppingText(list: ShoppingItem[]) {
           `□ ${item.name}${item.amount ? ` ${item.amount}` : ''}${item.recipe ? ` (${item.recipe})` : ''}`,
       ),
   ].join('\n');
-}
-
-export function sortRecipes(rows: Recipe[], sort: Sort, views: Record<string, number> = {}) {
-  if (sort === 'recommended') return rows;
-  const copy = [...rows];
-  if (sort === 'popular') copy.sort((a, b) => (views[b.id] || 0) - (views[a.id] || 0));
-  if (sort === 'time') copy.sort((a, b) => a.time - b.time);
-  if (sort === 'name') copy.sort((a, b) => a.name.localeCompare(b.name, 'ko'));
-  if (sort === 'calories') copy.sort((a, b) => (a.calories ?? Infinity) - (b.calories ?? Infinity));
-  return copy;
 }
 
 export function daysUntil(date: string, today: string) {

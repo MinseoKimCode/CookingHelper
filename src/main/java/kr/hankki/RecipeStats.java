@@ -59,6 +59,26 @@ class RecipeStats {
         save(recipe.path("id").asString(), entry);
     }
 
+    /**
+     * Stores a bundled starter recipe unless that id already exists, so hidden or reviewed copies are kept.
+     * An existing copy saved before starters had photos only gains the photo.
+     */
+    synchronized boolean seed(ObjectNode recipe) throws IOException {
+        String id = recipe.path("id").asString();
+        if (!id.matches(ID)) return false;
+        var existing = store().read(id);
+        if (existing == null) {
+            remember(recipe);
+            return true;
+        }
+        var saved = (ObjectNode) existing.path("recipe");
+        if (!saved.has("photo") && recipe.has("photo")) {
+            saved.set("photo", recipe.get("photo").deepCopy());
+            save(id, existing);
+        }
+        return false;
+    }
+
     private DocumentDatabase.Store store() throws IOException {
         return database.open(directory, "(?:" + ID + "|channels)");
     }

@@ -6,12 +6,6 @@ export interface BackupData {
   logs: CookLog[];
   nickname: string;
 }
-export interface Backup {
-  format: 'hankki';
-  version: 1;
-  exportedAt: string;
-  data: BackupData;
-}
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export function utf8Size(value: string): number {
   let bytes = 0;

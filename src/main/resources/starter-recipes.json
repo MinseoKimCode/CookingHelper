@@ -1,0 +1,1615 @@
+[
+  {
+    "name": "김치찌개",
+    "subtitle": "잘 익은 김치와 돼지고기로 끓이는 기본 찌개",
+    "category": "국·찌개",
+    "reason": "신김치 하나로 깊은 맛이 나서 냉장고 김치를 처리하기 좋아요.",
+    "pair": "흰쌀밥과 계란말이",
+    "time": 28,
+    "prepTime": 5,
+    "restTime": 0,
+    "level": 0,
+    "calories": 350,
+    "cost": 4500,
+    "nutrition": { "carbs": 12, "protein": 22, "fat": 24, "sodium": 1800, "sodiumSource": "김치" },
+    "costTop": { "name": "돼지고기", "share": 45 },
+    "diet": [],
+    "allergens": ["돼지고기", "대두"],
+    "tools": [{ "name": "냄비", "required": true }],
+    "tips": "고기와 김치를 먼저 충분히 볶아야 국물이 진해져요. 김치가 덜 익었다면 설탕을 반 작은술 넣어 신맛을 맞춰요.",
+    "storage": "식힌 뒤 냉장 보관하고 2일 안에 다시 끓여 드세요.",
+    "ingredients": [
+      { "name": "김치", "amount": 300, "unit": "g" },
+      { "name": "돼지고기", "amount": 200, "unit": "g" },
+      { "name": "두부", "amount": 150, "unit": "g" },
+      { "name": "양파", "amount": 60, "unit": "g" },
+      { "name": "대파", "amount": 30, "unit": "g" },
+      { "name": "고춧가루", "amount": 1, "unit": "큰술" },
+      { "name": "다진 마늘", "amount": 1, "unit": "큰술" },
+      { "name": "물", "amount": 500, "unit": "ml" }
+    ],
+    "steps": [
+      {
+        "title": "재료 손질",
+        "text": "김치와 돼지고기는 한입 크기로, 양파는 채 썰고 두부와 대파는 먹기 좋게 썬다.",
+        "minutes": 5,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "고기와 김치 볶기",
+        "text": "냄비에 돼지고기를 볶다가 기름이 나오면 김치와 고춧가루, 다진 마늘을 넣고 함께 볶는다.",
+        "minutes": 5,
+        "heat": "중불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "끓이기",
+        "text": "물과 양파를 넣고 끓어오르면 불을 줄여 김치가 부드러워질 때까지 끓인다.",
+        "minutes": 15,
+        "heat": "중약불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "두부와 대파 넣기",
+        "text": "두부와 대파를 넣고 한소끔 더 끓여 마무리한다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "국물",
+    "emoji": "🍲",
+    "color": "#FDE2D8"
+  },
+  {
+    "name": "된장찌개",
+    "subtitle": "애호박과 두부를 듬뿍 넣은 구수한 찌개",
+    "category": "국·찌개",
+    "reason": "냉장고 자투리 채소를 한 번에 쓰기 좋은 매일 반찬이에요.",
+    "pair": "흰쌀밥과 김",
+    "time": 19,
+    "prepTime": 5,
+    "restTime": 0,
+    "level": 0,
+    "calories": 170,
+    "cost": 2500,
+    "nutrition": { "carbs": 14, "protein": 12, "fat": 7, "sodium": 1400, "sodiumSource": "된장" },
+    "costTop": { "name": "두부", "share": 30 },
+    "diet": ["저칼로리"],
+    "allergens": ["대두"],
+    "tools": [{ "name": "냄비", "required": true }],
+    "tips": "된장은 체에 걸러 풀면 국물이 깔끔해요. 오래 끓이면 향이 날아가니 채소가 익으면 바로 불을 꺼요.",
+    "storage": "냉장 보관하고 2일 안에 드세요. 다시 끓일 때 물을 조금 더해요.",
+    "ingredients": [
+      { "name": "된장", "amount": 2, "unit": "큰술" },
+      { "name": "두부", "amount": 150, "unit": "g" },
+      { "name": "애호박", "amount": 100, "unit": "g" },
+      { "name": "감자", "amount": 100, "unit": "g" },
+      { "name": "양파", "amount": 60, "unit": "g" },
+      { "name": "청양고추", "amount": 1, "unit": "개" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "멸치육수", "amount": 500, "unit": "ml" }
+    ],
+    "steps": [
+      {
+        "title": "재료 손질",
+        "text": "감자, 애호박, 양파, 두부는 깍둑 썰고 청양고추는 송송 썬다.",
+        "minutes": 5,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "된장 풀고 감자 끓이기",
+        "text": "멸치육수에 된장을 풀고 감자를 넣어 끓인다.",
+        "minutes": 7,
+        "heat": "중불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "채소와 두부 넣기",
+        "text": "애호박, 양파, 두부를 넣고 애호박이 투명해질 때까지 끓인다.",
+        "minutes": 5,
+        "heat": "중불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "마무리",
+        "text": "청양고추와 다진 마늘을 넣고 한 번 더 끓어오르면 불을 끈다.",
+        "minutes": 2,
+        "heat": "중불",
+        "passive": false,
+        "technique": "timing"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "국물",
+    "emoji": "🥘",
+    "color": "#F3E6CF"
+  },
+  {
+    "name": "계란말이",
+    "subtitle": "채소를 넣어 도톰하게 마는 도시락 반찬",
+    "category": "반찬",
+    "reason": "달걀만 있으면 10분 남짓에 든든한 반찬이 돼요.",
+    "pair": "김치찌개, 케첩",
+    "time": 13,
+    "prepTime": 4,
+    "restTime": 0,
+    "level": 1,
+    "calories": 210,
+    "cost": 1300,
+    "nutrition": { "carbs": 2, "protein": 12, "fat": 17, "sodium": 350, "sodiumSource": "소금" },
+    "costTop": { "name": "달걀", "share": 60 },
+    "diet": ["채식", "글루텐프리"],
+    "allergens": ["난류"],
+    "tools": [
+      { "name": "프라이팬", "required": true },
+      { "name": "뒤집개", "required": true }
+    ],
+    "tips": "불은 끝까지 약하게 유지하고, 달걀물이 반쯤 익었을 때 말아야 층이 잘 붙어요.",
+    "storage": "냉장 보관하고 2일 안에 드세요.",
+    "ingredients": [
+      { "name": "달걀", "amount": 4, "unit": "개" },
+      { "name": "대파", "amount": 20, "unit": "g" },
+      { "name": "당근", "amount": 20, "unit": "g" },
+      { "name": "소금", "amount": 1, "unit": "꼬집" },
+      { "name": "식용유", "amount": 1, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "달걀물 만들기",
+        "text": "대파와 당근을 잘게 다져 달걀, 소금과 함께 곱게 푼다.",
+        "minutes": 4,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "첫 층 부치기",
+        "text": "기름을 얇게 두른 팬에 달걀물의 1/3을 붓고 반쯤 익힌다.",
+        "minutes": 2,
+        "heat": "약불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "말면서 붓기",
+        "text": "한쪽 끝부터 말고, 빈 자리에 남은 달걀물을 나눠 부어 이어서 만다.",
+        "minutes": 5,
+        "heat": "약불",
+        "passive": false,
+        "technique": "coordination"
+      },
+      {
+        "title": "썰기",
+        "text": "한 김 식힌 뒤 2cm 두께로 썬다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "부침",
+    "emoji": "🍳",
+    "color": "#FFF1C2"
+  },
+  {
+    "name": "제육볶음",
+    "subtitle": "매콤달콤한 고추장 양념 돼지고기 볶음",
+    "category": "메인",
+    "reason": "밥도둑 메뉴라 한 접시로 한 끼가 해결돼요.",
+    "pair": "쌈채소와 흰쌀밥",
+    "time": 22,
+    "prepTime": 3,
+    "restTime": 10,
+    "level": 1,
+    "calories": 430,
+    "cost": 4000,
+    "nutrition": {
+      "carbs": 20,
+      "protein": 27,
+      "fat": 27,
+      "sodium": 1200,
+      "sodiumSource": "고추장"
+    },
+    "costTop": { "name": "돼지고기", "share": 60 },
+    "diet": ["고단백"],
+    "allergens": ["돼지고기", "대두", "밀"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "센불에서 고기를 먼저 볶아 수분을 날린 뒤 채소를 넣어야 물이 생기지 않아요.",
+    "storage": "양념한 생고기는 냉장 1일, 냉동 2주까지 보관할 수 있어요.",
+    "ingredients": [
+      { "name": "돼지고기", "amount": 300, "unit": "g" },
+      { "name": "양파", "amount": 100, "unit": "g" },
+      { "name": "대파", "amount": 40, "unit": "g" },
+      { "name": "고추장", "amount": 2, "unit": "큰술" },
+      { "name": "고춧가루", "amount": 1, "unit": "큰술" },
+      { "name": "간장", "amount": 1, "unit": "큰술" },
+      { "name": "설탕", "amount": 1, "unit": "큰술" },
+      { "name": "다진 마늘", "amount": 1, "unit": "큰술" },
+      { "name": "식용유", "amount": 1, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "양념장 만들기",
+        "text": "고추장, 고춧가루, 간장, 설탕, 다진 마늘을 섞는다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "고기 재우기",
+        "text": "돼지고기에 양념장을 고루 버무려 재운다.",
+        "minutes": 10,
+        "heat": "없음",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "고기 볶기",
+        "text": "기름 두른 팬에 고기를 넣고 겉이 익을 때까지 볶는다.",
+        "minutes": 6,
+        "heat": "센불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "채소 넣고 마무리",
+        "text": "채 썬 양파와 어슷 썬 대파를 넣고 양파가 숨이 죽을 때까지 볶는다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "볶음",
+    "emoji": "🥩",
+    "color": "#FAD4CC"
+  },
+  {
+    "name": "소고기 미역국",
+    "subtitle": "참기름에 볶아 끓이는 깊고 맑은 국",
+    "category": "국·찌개",
+    "reason": "한 번 끓이면 이틀은 든든하게 먹을 수 있어요.",
+    "pair": "흰쌀밥과 김치",
+    "time": 35,
+    "prepTime": 10,
+    "restTime": 0,
+    "level": 0,
+    "calories": 200,
+    "cost": 3500,
+    "nutrition": { "carbs": 4, "protein": 17, "fat": 13, "sodium": 1100, "sodiumSource": "국간장" },
+    "costTop": { "name": "소고기", "share": 70 },
+    "diet": ["고단백"],
+    "allergens": ["쇠고기", "대두"],
+    "tools": [{ "name": "냄비", "required": true }],
+    "tips": "미역을 참기름에 충분히 볶아야 국물이 뽀얗고 고소해져요.",
+    "storage": "냉장 3일까지 보관할 수 있고, 끓일수록 맛이 깊어져요.",
+    "ingredients": [
+      { "name": "건미역", "amount": 15, "unit": "g" },
+      { "name": "소고기", "amount": 150, "unit": "g" },
+      { "name": "참기름", "amount": 1, "unit": "큰술" },
+      { "name": "국간장", "amount": 2, "unit": "큰술" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "물", "amount": 1200, "unit": "ml" }
+    ],
+    "steps": [
+      {
+        "title": "미역 불리기",
+        "text": "건미역을 찬물에 불린 뒤 바락바락 씻어 물기를 짜고 먹기 좋게 자른다.",
+        "minutes": 10,
+        "heat": "없음",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "볶기",
+        "text": "냄비에 참기름을 두르고 소고기를 볶다가 미역과 국간장 1큰술을 넣어 함께 볶는다.",
+        "minutes": 4,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "끓이기",
+        "text": "물을 붓고 끓어오르면 불을 줄여 푹 끓인다.",
+        "minutes": 20,
+        "heat": "중약불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "간 맞추기",
+        "text": "다진 마늘과 남은 국간장으로 간을 맞춘다.",
+        "minutes": 1,
+        "heat": "중약불",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "국물",
+    "emoji": "🍜",
+    "color": "#DDEBD5"
+  },
+  {
+    "name": "감자조림",
+    "subtitle": "윤기 나는 달짝지근한 밑반찬",
+    "category": "반찬",
+    "reason": "감자 몇 알로 며칠 먹을 반찬을 만들 수 있어요.",
+    "pair": "흰쌀밥과 된장찌개",
+    "time": 23,
+    "prepTime": 5,
+    "restTime": 0,
+    "level": 0,
+    "calories": 270,
+    "cost": 1300,
+    "nutrition": { "carbs": 45, "protein": 5, "fat": 8, "sodium": 900, "sodiumSource": "간장" },
+    "costTop": { "name": "감자", "share": 50 },
+    "diet": ["채식", "비건"],
+    "allergens": ["대두", "밀"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "썬 감자를 물에 헹궈 전분을 빼면 서로 달라붙지 않고 모양이 살아요.",
+    "storage": "냉장 보관하고 4일 안에 드세요.",
+    "ingredients": [
+      { "name": "감자", "amount": 400, "unit": "g" },
+      { "name": "간장", "amount": 3, "unit": "큰술" },
+      { "name": "설탕", "amount": 1, "unit": "큰술" },
+      { "name": "물엿", "amount": 1, "unit": "큰술" },
+      { "name": "식용유", "amount": 1, "unit": "큰술" },
+      { "name": "물", "amount": 200, "unit": "ml" },
+      { "name": "통깨", "amount": 0.5, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "감자 손질",
+        "text": "감자를 깍둑 썰어 찬물에 헹군 뒤 물기를 뺀다.",
+        "minutes": 5,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "볶기",
+        "text": "기름 두른 팬에 감자를 넣고 겉이 살짝 투명해질 때까지 볶는다.",
+        "minutes": 4,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "졸이기",
+        "text": "물, 간장, 설탕을 넣고 뚜껑을 덮어 감자가 익을 때까지 졸인다.",
+        "minutes": 12,
+        "heat": "중약불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "윤기 내기",
+        "text": "물엿을 넣고 국물이 거의 없어질 때까지 뒤적인 뒤 통깨를 뿌린다.",
+        "minutes": 2,
+        "heat": "약불",
+        "passive": false,
+        "technique": "timing"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "조림",
+    "emoji": "🥔",
+    "color": "#F5E3C3"
+  },
+  {
+    "name": "어묵볶음",
+    "subtitle": "10분이면 완성되는 국민 밑반찬",
+    "category": "반찬",
+    "reason": "재료가 간단하고 아이 반찬, 도시락 반찬으로 모두 좋아요.",
+    "pair": "흰쌀밥",
+    "time": 10,
+    "prepTime": 4,
+    "restTime": 0,
+    "level": 0,
+    "calories": 220,
+    "cost": 1500,
+    "nutrition": { "carbs": 22, "protein": 10, "fat": 10, "sodium": 900, "sodiumSource": "어묵" },
+    "costTop": { "name": "어묵", "share": 55 },
+    "diet": [],
+    "allergens": ["밀", "대두"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "어묵을 끓는 물에 살짝 데치면 기름기와 잡내가 빠져요.",
+    "storage": "냉장 보관하고 3일 안에 드세요.",
+    "ingredients": [
+      { "name": "어묵", "amount": 200, "unit": "g" },
+      { "name": "양파", "amount": 60, "unit": "g" },
+      { "name": "당근", "amount": 30, "unit": "g" },
+      { "name": "간장", "amount": 1, "unit": "큰술" },
+      { "name": "설탕", "amount": 0.5, "unit": "큰술" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "식용유", "amount": 1, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "썰기",
+        "text": "어묵, 양파, 당근을 비슷한 굵기로 채 썬다.",
+        "minutes": 4,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "어묵 데치기",
+        "text": "끓는 물에 어묵을 넣었다가 바로 건진다.",
+        "minutes": 1,
+        "heat": "센불",
+        "passive": false,
+        "technique": "timing"
+      },
+      {
+        "title": "채소 볶기",
+        "text": "기름 두른 팬에 다진 마늘, 양파, 당근을 볶는다.",
+        "minutes": 2,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "양념해 볶기",
+        "text": "어묵과 간장, 설탕을 넣고 고루 볶는다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "볶음",
+    "emoji": "🍢",
+    "color": "#F6E0C8"
+  },
+  {
+    "name": "시금치나물",
+    "subtitle": "고소한 참기름 향의 초간단 나물",
+    "category": "반찬",
+    "reason": "데치고 무치기만 하면 되는 가벼운 채소 반찬이에요.",
+    "pair": "비빔밥, 불고기",
+    "time": 9,
+    "prepTime": 4,
+    "restTime": 0,
+    "level": 0,
+    "calories": 110,
+    "cost": 1500,
+    "nutrition": { "carbs": 6, "protein": 4, "fat": 8, "sodium": 600, "sodiumSource": "국간장" },
+    "costTop": { "name": "시금치", "share": 70 },
+    "diet": ["채식", "비건", "저칼로리"],
+    "allergens": ["대두"],
+    "tools": [{ "name": "냄비", "required": true }],
+    "tips": "끓는 물에 소금을 조금 넣고 30초만 데쳐야 색이 선명하고 식감이 살아요.",
+    "storage": "냉장 보관하고 2일 안에 드세요.",
+    "ingredients": [
+      { "name": "시금치", "amount": 300, "unit": "g" },
+      { "name": "국간장", "amount": 1, "unit": "큰술" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "참기름", "amount": 1, "unit": "큰술" },
+      { "name": "통깨", "amount": 0.5, "unit": "큰술" },
+      { "name": "소금", "amount": 1, "unit": "꼬집" }
+    ],
+    "steps": [
+      {
+        "title": "다듬기",
+        "text": "시금치 뿌리를 다듬고 흐르는 물에 흙을 씻어낸다.",
+        "minutes": 4,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "데치기",
+        "text": "소금을 넣은 끓는 물에 시금치를 30초 정도 데친다.",
+        "minutes": 1,
+        "heat": "센불",
+        "passive": false,
+        "technique": "timing"
+      },
+      {
+        "title": "헹궈 짜기",
+        "text": "찬물에 헹궈 식힌 뒤 물기를 꼭 짠다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "무치기",
+        "text": "국간장, 다진 마늘, 참기름, 통깨를 넣고 조물조물 무친다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "무침",
+    "emoji": "🥬",
+    "color": "#D7EFD0"
+  },
+  {
+    "name": "계란찜",
+    "subtitle": "뚝배기에 부풀려 만드는 폭신한 계란찜",
+    "category": "반찬",
+    "reason": "달걀 3개로 온 식구가 나눠 먹기 좋아요.",
+    "pair": "김치찌개, 제육볶음",
+    "time": 12,
+    "prepTime": 3,
+    "restTime": 0,
+    "level": 0,
+    "calories": 120,
+    "cost": 800,
+    "nutrition": { "carbs": 1, "protein": 10, "fat": 8, "sodium": 400, "sodiumSource": "소금" },
+    "costTop": { "name": "달걀", "share": 70 },
+    "diet": ["채식", "글루텐프리", "저칼로리"],
+    "allergens": ["난류"],
+    "tools": [{ "name": "뚝배기", "required": false }],
+    "tips": "끓는 동안 바닥을 계속 저어 몽글몽글해지면 뚜껑을 덮어야 바닥이 타지 않아요.",
+    "storage": "만든 즉시 드시는 게 가장 맛있어요.",
+    "ingredients": [
+      { "name": "달걀", "amount": 3, "unit": "개" },
+      { "name": "물", "amount": 150, "unit": "ml" },
+      { "name": "소금", "amount": 0.3, "unit": "작은술" },
+      { "name": "대파", "amount": 15, "unit": "g" },
+      { "name": "참기름", "amount": 0.5, "unit": "작은술" }
+    ],
+    "steps": [
+      {
+        "title": "달걀물 만들기",
+        "text": "달걀, 물, 소금을 곱게 풀고 대파는 송송 썬다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "저으며 끓이기",
+        "text": "뚝배기에 달걀물을 붓고 바닥을 저으며 몽글몽글해질 때까지 끓인다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "coordination"
+      },
+      {
+        "title": "뜸 들이기",
+        "text": "대파를 올리고 뚜껑을 덮어 약불에서 부풀 때까지 익힌다.",
+        "minutes": 5,
+        "heat": "약불",
+        "passive": true,
+        "technique": "heat_control"
+      },
+      {
+        "title": "마무리",
+        "text": "참기름을 몇 방울 떨어뜨려 낸다.",
+        "minutes": 1,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "찜",
+    "emoji": "🥚",
+    "color": "#FFF4D1"
+  },
+  {
+    "name": "참치마요덮밥",
+    "subtitle": "불 없이도 가능한 5분 한 그릇",
+    "category": "한 그릇",
+    "reason": "참치캔과 마요네즈만 있으면 바로 만들 수 있어요.",
+    "pair": "미소된장국, 단무지",
+    "time": 7,
+    "prepTime": 2,
+    "restTime": 0,
+    "level": 0,
+    "calories": 670,
+    "cost": 2300,
+    "nutrition": { "carbs": 78, "protein": 26, "fat": 28, "sodium": 800, "sodiumSource": "간장" },
+    "costTop": { "name": "참치캔", "share": 50 },
+    "diet": [],
+    "allergens": ["난류", "대두", "밀"],
+    "tools": [{ "name": "프라이팬", "required": false }],
+    "tips": "참치 기름을 꼭 짜야 느끼하지 않아요. 간장에 설탕을 섞어 뿌리면 덮밥 소스가 돼요.",
+    "storage": "참치마요는 냉장 1일 안에 드세요.",
+    "ingredients": [
+      { "name": "밥", "amount": 400, "unit": "g" },
+      { "name": "참치캔", "amount": 150, "unit": "g" },
+      { "name": "마요네즈", "amount": 3, "unit": "큰술" },
+      { "name": "달걀", "amount": 2, "unit": "개" },
+      { "name": "간장", "amount": 1, "unit": "큰술" },
+      { "name": "설탕", "amount": 0.5, "unit": "큰술" },
+      { "name": "김가루", "amount": 5, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "스크램블",
+        "text": "달걀을 풀어 팬에서 부드럽게 스크램블한다.",
+        "minutes": 3,
+        "heat": "중약불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "참치마요 섞기",
+        "text": "기름을 짠 참치에 마요네즈를 섞고, 간장과 설탕을 섞어 소스를 만든다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "담기",
+        "text": "밥 위에 소스를 뿌리고 달걀, 참치마요, 김가루를 올린다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "밥",
+    "emoji": "🍚",
+    "color": "#E9EEF8"
+  },
+  {
+    "name": "간장계란밥",
+    "subtitle": "버터 한 조각으로 완성하는 추억의 밥",
+    "category": "한 그릇",
+    "reason": "냉장고가 텅 비었을 때도 5분이면 한 끼가 돼요.",
+    "pair": "김치, 김",
+    "time": 5,
+    "prepTime": 0,
+    "restTime": 0,
+    "level": 0,
+    "calories": 490,
+    "cost": 800,
+    "nutrition": { "carbs": 72, "protein": 12, "fat": 17, "sodium": 650, "sodiumSource": "간장" },
+    "costTop": { "name": "달걀", "share": 45 },
+    "diet": ["채식"],
+    "allergens": ["난류", "대두", "밀", "우유"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "노른자는 반숙으로 익혀 터뜨려 비비면 훨씬 고소해요.",
+    "storage": "만든 즉시 드세요.",
+    "ingredients": [
+      { "name": "밥", "amount": 400, "unit": "g" },
+      { "name": "달걀", "amount": 2, "unit": "개" },
+      { "name": "간장", "amount": 1, "unit": "큰술" },
+      { "name": "참기름", "amount": 1, "unit": "큰술" },
+      { "name": "버터", "amount": 10, "unit": "g" },
+      { "name": "김가루", "amount": 3, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "달걀 프라이",
+        "text": "팬에 달걀을 깨 넣고 노른자가 반숙일 때까지 익힌다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "timing"
+      },
+      {
+        "title": "비비기",
+        "text": "따뜻한 밥에 버터, 간장, 참기름을 넣고 달걀과 김가루를 올려 비빈다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "밥",
+    "emoji": "🍳",
+    "color": "#FCEBC0"
+  },
+  {
+    "name": "떡볶이",
+    "subtitle": "어묵을 넣은 국물 자작한 분식집 떡볶이",
+    "category": "분식",
+    "reason": "집에 있는 고추장으로 분식집 맛을 낼 수 있어요.",
+    "pair": "삶은 달걀, 김말이",
+    "time": 16,
+    "prepTime": 3,
+    "restTime": 0,
+    "level": 0,
+    "calories": 460,
+    "cost": 2000,
+    "nutrition": { "carbs": 95, "protein": 10, "fat": 4, "sodium": 1500, "sodiumSource": "고추장" },
+    "costTop": { "name": "떡볶이떡", "share": 45 },
+    "diet": [],
+    "allergens": ["밀", "대두"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "떡이 딱딱하면 미지근한 물에 10분 불려요. 졸이는 동안 계속 저어야 바닥에 눌어붙지 않아요.",
+    "storage": "떡이 굳으니 가급적 바로 드세요. 남으면 물을 조금 넣어 다시 데워요.",
+    "ingredients": [
+      { "name": "떡볶이떡", "amount": 300, "unit": "g" },
+      { "name": "어묵", "amount": 100, "unit": "g" },
+      { "name": "대파", "amount": 40, "unit": "g" },
+      { "name": "고추장", "amount": 2, "unit": "큰술" },
+      { "name": "고춧가루", "amount": 1, "unit": "큰술" },
+      { "name": "설탕", "amount": 1.5, "unit": "큰술" },
+      { "name": "간장", "amount": 1, "unit": "큰술" },
+      { "name": "물", "amount": 400, "unit": "ml" }
+    ],
+    "steps": [
+      {
+        "title": "재료 준비",
+        "text": "떡은 물에 헹구고 어묵과 대파는 먹기 좋게 썬다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "양념 끓이기",
+        "text": "팬에 물과 고추장, 고춧가루, 설탕, 간장을 풀어 끓인다.",
+        "minutes": 3,
+        "heat": "센불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "졸이기",
+        "text": "떡과 어묵을 넣고 저어 가며 국물이 걸쭉해질 때까지 졸인다.",
+        "minutes": 8,
+        "heat": "중불",
+        "passive": false,
+        "technique": "coordination"
+      },
+      {
+        "title": "대파 넣기",
+        "text": "대파를 넣고 한 번 더 끓여 마무리한다.",
+        "minutes": 2,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "snack",
+    "method": "조림",
+    "emoji": "🌶️",
+    "color": "#FBD3CF"
+  },
+  {
+    "name": "잔치국수",
+    "subtitle": "멸치육수에 말아 먹는 따뜻한 국수",
+    "category": "면",
+    "reason": "소면과 육수만 있으면 부담 없이 따뜻한 한 끼가 돼요.",
+    "pair": "김치, 양념장",
+    "time": 15,
+    "prepTime": 0,
+    "restTime": 0,
+    "level": 1,
+    "calories": 410,
+    "cost": 1800,
+    "nutrition": { "carbs": 80, "protein": 13, "fat": 4, "sodium": 1600, "sodiumSource": "국간장" },
+    "costTop": { "name": "소면", "share": 30 },
+    "diet": [],
+    "allergens": ["밀", "난류", "대두"],
+    "tools": [
+      { "name": "냄비", "required": true },
+      { "name": "체", "required": false }
+    ],
+    "tips": "소면은 끓어 넘치려 할 때 찬물을 반 컵 부어 주면 쫄깃해요. 삶은 뒤 찬물에 비벼 헹궈 전분을 빼요.",
+    "storage": "면은 불기 쉬우니 바로 드세요. 육수만 따로 냉장 3일 보관할 수 있어요.",
+    "ingredients": [
+      { "name": "소면", "amount": 200, "unit": "g" },
+      { "name": "멸치육수", "amount": 1000, "unit": "ml" },
+      { "name": "애호박", "amount": 80, "unit": "g" },
+      { "name": "달걀", "amount": 1, "unit": "개" },
+      { "name": "국간장", "amount": 1, "unit": "큰술" },
+      { "name": "소금", "amount": 0.3, "unit": "작은술" },
+      { "name": "김가루", "amount": 3, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "육수 간하기",
+        "text": "멸치육수를 끓이고 국간장과 소금으로 간을 맞춘다.",
+        "minutes": 5,
+        "heat": "중불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "고명 만들기",
+        "text": "애호박은 채 썰어 볶고, 달걀은 얇게 부쳐 채 썬다.",
+        "minutes": 4,
+        "heat": "중약불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "소면 삶기",
+        "text": "끓는 물에 소면을 펼쳐 넣고 삶은 뒤 찬물에 비벼 헹군다.",
+        "minutes": 4,
+        "heat": "센불",
+        "passive": false,
+        "technique": "timing"
+      },
+      {
+        "title": "담기",
+        "text": "그릇에 면을 담고 뜨거운 육수를 부은 뒤 고명과 김가루를 올린다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "면",
+    "emoji": "🍜",
+    "color": "#F1EAD9"
+  },
+  {
+    "name": "토마토 달걀볶음",
+    "subtitle": "새콤달콤한 중국 가정식 반찬",
+    "category": "반찬",
+    "reason": "토마토와 달걀만으로 10분 안에 만드는 따뜻한 반찬이에요.",
+    "pair": "흰쌀밥",
+    "time": 9,
+    "prepTime": 3,
+    "restTime": 0,
+    "level": 0,
+    "calories": 260,
+    "cost": 1800,
+    "nutrition": { "carbs": 10, "protein": 10, "fat": 20, "sodium": 450, "sodiumSource": "소금" },
+    "costTop": { "name": "토마토", "share": 50 },
+    "diet": ["채식", "글루텐프리"],
+    "allergens": ["난류", "토마토"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "달걀은 반숙일 때 먼저 덜어 두었다가 마지막에 넣어야 부드러워요.",
+    "storage": "만든 즉시 드시는 게 가장 맛있어요.",
+    "ingredients": [
+      { "name": "토마토", "amount": 2, "unit": "개" },
+      { "name": "달걀", "amount": 3, "unit": "개" },
+      { "name": "대파", "amount": 20, "unit": "g" },
+      { "name": "설탕", "amount": 0.5, "unit": "큰술" },
+      { "name": "소금", "amount": 0.3, "unit": "작은술" },
+      { "name": "식용유", "amount": 2, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "손질",
+        "text": "토마토는 웨지 모양으로 썰고 달걀은 풀어 둔다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "달걀 익혀 덜기",
+        "text": "기름을 넉넉히 두른 팬에 달걀을 부어 크게 저어 반숙일 때 덜어낸다.",
+        "minutes": 2,
+        "heat": "센불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "토마토 볶기",
+        "text": "같은 팬에 대파를 볶아 향을 내고 토마토와 설탕을 넣어 즙이 나올 때까지 볶는다.",
+        "minutes": 3,
+        "heat": "센불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "합치기",
+        "text": "달걀을 다시 넣고 소금으로 간한 뒤 바로 불을 끈다.",
+        "minutes": 1,
+        "heat": "센불",
+        "passive": false,
+        "technique": "timing"
+      }
+    ],
+    "cuisine": "chinese",
+    "method": "볶음",
+    "emoji": "🍅",
+    "color": "#FCD9CF"
+  },
+  {
+    "name": "마파두부",
+    "subtitle": "두반장으로 맛을 낸 얼얼한 두부 요리",
+    "category": "메인",
+    "reason": "두부 한 모로 밥 위에 올려 먹는 든든한 메인이 돼요.",
+    "pair": "흰쌀밥, 오이무침",
+    "time": 14,
+    "prepTime": 3,
+    "restTime": 0,
+    "level": 1,
+    "calories": 320,
+    "cost": 2800,
+    "nutrition": {
+      "carbs": 12,
+      "protein": 22,
+      "fat": 20,
+      "sodium": 1300,
+      "sodiumSource": "두반장"
+    },
+    "costTop": { "name": "돼지고기", "share": 35 },
+    "diet": ["고단백"],
+    "allergens": ["대두", "돼지고기", "밀"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "물전분은 불을 잠시 끄고 넣은 뒤 다시 끓이면 뭉치지 않아요.",
+    "storage": "냉장 보관하고 2일 안에 데워 드세요.",
+    "ingredients": [
+      { "name": "두부", "amount": 300, "unit": "g" },
+      { "name": "다진 돼지고기", "amount": 100, "unit": "g" },
+      { "name": "대파", "amount": 30, "unit": "g" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "두반장", "amount": 1, "unit": "큰술" },
+      { "name": "고춧가루", "amount": 0.5, "unit": "큰술" },
+      { "name": "간장", "amount": 1, "unit": "큰술" },
+      { "name": "설탕", "amount": 0.5, "unit": "큰술" },
+      { "name": "물", "amount": 200, "unit": "ml" },
+      { "name": "전분", "amount": 1, "unit": "큰술" },
+      { "name": "식용유", "amount": 1, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "손질",
+        "text": "두부는 2cm 크기로 깍둑 썰고 대파는 잘게 썬다. 전분은 물 2큰술에 푼다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "고기와 두반장 볶기",
+        "text": "기름에 대파와 마늘을 볶다가 고기를 넣어 익히고 두반장과 고춧가루를 넣어 볶는다.",
+        "minutes": 4,
+        "heat": "중불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "두부 끓이기",
+        "text": "물, 간장, 설탕을 넣고 두부를 넣어 부서지지 않게 끓인다.",
+        "minutes": 5,
+        "heat": "중약불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "걸쭉하게",
+        "text": "물전분을 조금씩 넣어 저으며 농도를 맞춘다.",
+        "minutes": 2,
+        "heat": "중불",
+        "passive": false,
+        "technique": "precision"
+      }
+    ],
+    "cuisine": "chinese",
+    "method": "볶음",
+    "emoji": "🫕",
+    "color": "#F9D6C8"
+  },
+  {
+    "name": "오야코동",
+    "subtitle": "닭고기와 달걀을 달콤짭짤하게 올린 일본식 덮밥",
+    "category": "한 그릇",
+    "reason": "팬 하나로 메인과 밥을 한 번에 끝낼 수 있어요.",
+    "pair": "미소된장국, 단무지",
+    "time": 15,
+    "prepTime": 4,
+    "restTime": 0,
+    "level": 1,
+    "calories": 640,
+    "cost": 3500,
+    "nutrition": { "carbs": 90, "protein": 35, "fat": 16, "sodium": 1100, "sodiumSource": "간장" },
+    "costTop": { "name": "닭다리살", "share": 50 },
+    "diet": ["고단백"],
+    "allergens": ["닭고기", "난류", "대두", "밀"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "달걀은 두 번에 나눠 붓고 완전히 익기 전에 불을 꺼야 촉촉해요.",
+    "storage": "만든 즉시 드시는 게 가장 맛있어요.",
+    "ingredients": [
+      { "name": "닭다리살", "amount": 250, "unit": "g" },
+      { "name": "양파", "amount": 100, "unit": "g" },
+      { "name": "달걀", "amount": 3, "unit": "개" },
+      { "name": "간장", "amount": 2, "unit": "큰술" },
+      { "name": "맛술", "amount": 2, "unit": "큰술" },
+      { "name": "설탕", "amount": 1, "unit": "큰술" },
+      { "name": "물", "amount": 150, "unit": "ml" },
+      { "name": "밥", "amount": 400, "unit": "g" },
+      { "name": "쪽파", "amount": 10, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "손질",
+        "text": "닭다리살은 한입 크기로, 양파는 채 썰고 달걀은 대충 푼다.",
+        "minutes": 4,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "닭고기 끓이기",
+        "text": "팬에 물, 간장, 맛술, 설탕을 끓이고 양파와 닭고기를 넣어 익힌다.",
+        "minutes": 8,
+        "heat": "중불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "달걀 붓기",
+        "text": "달걀의 2/3를 둘러 붓고 30초 뒤 나머지를 부은 다음 바로 불을 끈다.",
+        "minutes": 2,
+        "heat": "약불",
+        "passive": false,
+        "technique": "timing"
+      },
+      {
+        "title": "밥 위에 올리기",
+        "text": "그릇에 밥을 담고 미끄러뜨리듯 올린 뒤 쪽파를 뿌린다.",
+        "minutes": 1,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "japanese",
+    "method": "밥",
+    "emoji": "🍛",
+    "color": "#FBE7C6"
+  },
+  {
+    "name": "알리오 올리오",
+    "subtitle": "마늘과 올리브유만으로 만드는 파스타",
+    "category": "면",
+    "reason": "재료가 가장 단순한 파스타라 처음 도전하기 좋아요.",
+    "pair": "피클, 샐러드",
+    "time": 14,
+    "prepTime": 2,
+    "restTime": 0,
+    "level": 1,
+    "calories": 620,
+    "cost": 1800,
+    "nutrition": { "carbs": 75, "protein": 13, "fat": 30, "sodium": 700, "sodiumSource": "소금" },
+    "costTop": { "name": "올리브유", "share": 35 },
+    "diet": ["채식", "비건"],
+    "allergens": ["밀"],
+    "tools": [
+      { "name": "냄비", "required": true },
+      { "name": "프라이팬", "required": true }
+    ],
+    "tips": "면수를 한 국자 넣고 팬을 흔들어 기름과 섞어야 소스가 면에 붙어요.",
+    "storage": "만든 즉시 드세요.",
+    "ingredients": [
+      { "name": "스파게티", "amount": 200, "unit": "g" },
+      { "name": "마늘", "amount": 8, "unit": "쪽" },
+      { "name": "올리브유", "amount": 5, "unit": "큰술" },
+      { "name": "페페론치노", "amount": 3, "unit": "개" },
+      { "name": "소금", "amount": 1, "unit": "큰술" },
+      { "name": "파슬리", "amount": 2, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "면 삶기",
+        "text": "소금을 넣은 끓는 물에 스파게티를 봉지 시간보다 1분 짧게 삶는다.",
+        "minutes": 8,
+        "heat": "센불",
+        "passive": true,
+        "technique": "timing"
+      },
+      {
+        "title": "마늘 기름 내기",
+        "text": "면이 삶아지는 동안 팬에 올리브유와 편 썬 마늘, 페페론치노를 넣고 마늘이 노릇해질 때까지 천천히 익힌다.",
+        "minutes": 4,
+        "heat": "약불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "유화하기",
+        "text": "면과 면수 한 국자를 넣고 팬을 흔들어 섞은 뒤 파슬리를 뿌린다.",
+        "minutes": 2,
+        "heat": "중불",
+        "passive": false,
+        "technique": "precision"
+      }
+    ],
+    "cuisine": "western",
+    "method": "면",
+    "emoji": "🍝",
+    "color": "#F6EBC8"
+  },
+  {
+    "name": "토마토 파스타",
+    "subtitle": "시판 소스로 쉽게 만드는 기본 파스타",
+    "category": "면",
+    "reason": "시판 토마토소스 하나면 실패 없이 만들 수 있어요.",
+    "pair": "마늘빵, 샐러드",
+    "time": 17,
+    "prepTime": 3,
+    "restTime": 0,
+    "level": 0,
+    "calories": 580,
+    "cost": 2500,
+    "nutrition": {
+      "carbs": 90,
+      "protein": 16,
+      "fat": 17,
+      "sodium": 1000,
+      "sodiumSource": "토마토소스"
+    },
+    "costTop": { "name": "토마토소스", "share": 40 },
+    "diet": ["채식"],
+    "allergens": ["밀", "토마토", "우유"],
+    "tools": [
+      { "name": "냄비", "required": true },
+      { "name": "프라이팬", "required": true }
+    ],
+    "tips": "소스에 면수를 조금 넣으면 농도가 맞고 면에 소스가 잘 붙어요.",
+    "storage": "냉장 1일까지 보관할 수 있어요. 데울 때 물을 조금 넣어요.",
+    "ingredients": [
+      { "name": "스파게티", "amount": 200, "unit": "g" },
+      { "name": "토마토소스", "amount": 300, "unit": "g" },
+      { "name": "양파", "amount": 80, "unit": "g" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "올리브유", "amount": 2, "unit": "큰술" },
+      { "name": "소금", "amount": 1, "unit": "큰술" },
+      { "name": "파마산 치즈", "amount": 10, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "면 삶기",
+        "text": "소금을 넣은 끓는 물에 스파게티를 삶는다.",
+        "minutes": 8,
+        "heat": "센불",
+        "passive": true,
+        "technique": "timing"
+      },
+      {
+        "title": "양파 볶기",
+        "text": "올리브유에 다진 마늘과 다진 양파를 투명해질 때까지 볶는다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "소스 끓이기",
+        "text": "토마토소스를 넣고 보글보글 끓인다.",
+        "minutes": 4,
+        "heat": "중약불",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "버무리기",
+        "text": "면과 면수 약간을 넣어 버무리고 파마산 치즈를 뿌린다.",
+        "minutes": 2,
+        "heat": "중불",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "western",
+    "method": "면",
+    "emoji": "🍝",
+    "color": "#FCD5CC"
+  },
+  {
+    "name": "감바스 알 아히요",
+    "subtitle": "마늘 기름에 새우를 익혀 빵을 찍어 먹는 요리",
+    "category": "메인",
+    "reason": "손이 덜 가는데 손님상처럼 보이는 메뉴예요.",
+    "pair": "바게트, 화이트 와인",
+    "time": 12,
+    "prepTime": 3,
+    "restTime": 0,
+    "level": 1,
+    "calories": 580,
+    "cost": 5500,
+    "nutrition": { "carbs": 30, "protein": 26, "fat": 40, "sodium": 900, "sodiumSource": "소금" },
+    "costTop": { "name": "새우", "share": 60 },
+    "diet": ["고단백"],
+    "allergens": ["새우", "밀"],
+    "tools": [{ "name": "작은 팬", "required": true }],
+    "tips": "새우 물기를 완전히 없애야 기름이 튀지 않아요. 마늘은 약불에서 천천히 익혀요.",
+    "storage": "남은 마늘 기름은 파스타 소스로 활용하세요.",
+    "ingredients": [
+      { "name": "새우", "amount": 250, "unit": "g" },
+      { "name": "마늘", "amount": 10, "unit": "쪽" },
+      { "name": "올리브유", "amount": 150, "unit": "ml" },
+      { "name": "페페론치노", "amount": 3, "unit": "개" },
+      { "name": "소금", "amount": 0.5, "unit": "작은술" },
+      { "name": "바게트", "amount": 100, "unit": "g" }
+    ],
+    "steps": [
+      {
+        "title": "새우 준비",
+        "text": "손질한 새우의 물기를 키친타월로 닦고 소금을 살짝 뿌린다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "마늘 기름",
+        "text": "팬에 올리브유와 편 썬 마늘, 페페론치노를 넣고 마늘이 노릇해질 때까지 익힌다.",
+        "minutes": 5,
+        "heat": "약불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "새우 익히기",
+        "text": "새우를 넣고 색이 붉게 변할 때까지만 익힌다.",
+        "minutes": 3,
+        "heat": "중불",
+        "passive": false,
+        "technique": "timing"
+      },
+      {
+        "title": "빵 곁들이기",
+        "text": "구운 바게트를 곁들여 기름에 찍어 먹는다.",
+        "minutes": 1,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "western",
+    "method": "기타",
+    "emoji": "🍤",
+    "color": "#FDDCC9"
+  },
+  {
+    "name": "닭가슴살 샐러드",
+    "subtitle": "발사믹 드레싱을 곁들인 가벼운 한 끼",
+    "category": "샐러드",
+    "reason": "단백질은 챙기고 칼로리는 가볍게 먹고 싶을 때 좋아요.",
+    "pair": "통밀빵, 그릭요거트",
+    "time": 16,
+    "prepTime": 4,
+    "restTime": 3,
+    "level": 0,
+    "calories": 260,
+    "cost": 3000,
+    "nutrition": { "carbs": 10, "protein": 28, "fat": 12, "sodium": 450, "sodiumSource": "소금" },
+    "costTop": { "name": "닭가슴살", "share": 45 },
+    "diet": ["고단백", "저칼로리", "글루텐프리"],
+    "allergens": ["닭고기", "토마토"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "닭가슴살은 두꺼운 부분을 펴서 두께를 맞추면 겉이 마르지 않고 고르게 익어요.",
+    "storage": "구운 닭가슴살은 냉장 2일, 채소와 드레싱은 따로 보관해요.",
+    "ingredients": [
+      { "name": "닭가슴살", "amount": 200, "unit": "g" },
+      { "name": "양상추", "amount": 150, "unit": "g" },
+      { "name": "방울토마토", "amount": 10, "unit": "개" },
+      { "name": "오이", "amount": 80, "unit": "g" },
+      { "name": "올리브유", "amount": 1.5, "unit": "큰술" },
+      { "name": "발사믹 식초", "amount": 1, "unit": "큰술" },
+      { "name": "소금", "amount": 0.3, "unit": "작은술" },
+      { "name": "후추", "amount": 1, "unit": "꼬집" }
+    ],
+    "steps": [
+      {
+        "title": "닭가슴살 굽기",
+        "text": "소금과 후추로 밑간한 닭가슴살을 앞뒤로 속까지 익힌다.",
+        "minutes": 8,
+        "heat": "중불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "채소 손질",
+        "text": "양상추는 뜯고 방울토마토는 반으로, 오이는 얇게 썬다.",
+        "minutes": 4,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "식혀 썰기",
+        "text": "닭가슴살을 한 김 식혀 먹기 좋게 썬다.",
+        "minutes": 3,
+        "heat": "없음",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "드레싱 버무리기",
+        "text": "올리브유와 발사믹 식초를 섞어 채소, 닭가슴살과 가볍게 버무린다.",
+        "minutes": 1,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "western",
+    "method": "기타",
+    "emoji": "🥗",
+    "color": "#DDF1D6"
+  },
+  {
+    "name": "팟타이",
+    "subtitle": "새우와 숙주를 넣은 태국식 볶음 쌀국수",
+    "category": "면",
+    "reason": "집에서 동남아 식당 느낌을 내고 싶을 때 도전해 보세요.",
+    "pair": "라임 조각, 땅콩 가루",
+    "time": 24,
+    "prepTime": 15,
+    "restTime": 0,
+    "level": 2,
+    "calories": 620,
+    "cost": 4500,
+    "nutrition": {
+      "carbs": 85,
+      "protein": 25,
+      "fat": 20,
+      "sodium": 1500,
+      "sodiumSource": "피시소스"
+    },
+    "costTop": { "name": "새우", "share": 40 },
+    "diet": [],
+    "allergens": ["새우", "난류", "땅콩", "대두", "밀", "조개류"],
+    "tools": [
+      { "name": "웍", "required": false },
+      { "name": "프라이팬", "required": true }
+    ],
+    "tips": "재료를 모두 준비해 둔 뒤 센불에서 빠르게 볶아야 면이 질척해지지 않아요.",
+    "storage": "만든 즉시 드세요.",
+    "ingredients": [
+      { "name": "쌀국수", "amount": 160, "unit": "g" },
+      { "name": "새우", "amount": 150, "unit": "g" },
+      { "name": "달걀", "amount": 2, "unit": "개" },
+      { "name": "숙주", "amount": 100, "unit": "g" },
+      { "name": "부추", "amount": 30, "unit": "g" },
+      { "name": "땅콩", "amount": 20, "unit": "g" },
+      { "name": "피시소스", "amount": 1.5, "unit": "큰술" },
+      { "name": "굴소스", "amount": 1, "unit": "큰술" },
+      { "name": "설탕", "amount": 1, "unit": "큰술" },
+      { "name": "식초", "amount": 1, "unit": "큰술" },
+      { "name": "식용유", "amount": 2, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "면 불리기",
+        "text": "쌀국수를 미지근한 물에 담가 부드러워질 때까지 불린다.",
+        "minutes": 15,
+        "heat": "없음",
+        "passive": true,
+        "technique": "basic"
+      },
+      {
+        "title": "소스 섞기",
+        "text": "피시소스, 굴소스, 설탕, 식초를 섞고 땅콩은 굵게 다진다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "새우와 달걀 볶기",
+        "text": "기름 두른 팬에 새우를 볶다가 한쪽으로 밀고 달걀을 스크램블한다.",
+        "minutes": 3,
+        "heat": "센불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "면 볶기",
+        "text": "물기 뺀 면과 소스를 넣고 면이 소스를 흡수할 때까지 빠르게 볶는다.",
+        "minutes": 3,
+        "heat": "센불",
+        "passive": false,
+        "technique": "coordination"
+      },
+      {
+        "title": "마무리",
+        "text": "숙주와 부추를 넣고 30초만 볶은 뒤 땅콩을 뿌린다.",
+        "minutes": 1,
+        "heat": "센불",
+        "passive": false,
+        "technique": "timing"
+      }
+    ],
+    "cuisine": "asian",
+    "method": "면",
+    "emoji": "🍜",
+    "color": "#F8E3C2"
+  },
+  {
+    "name": "부추전",
+    "subtitle": "바삭하게 부치는 비 오는 날 전",
+    "category": "전",
+    "reason": "부추 한 단과 부침가루만 있으면 바로 만들 수 있어요.",
+    "pair": "초간장, 막걸리",
+    "time": 14,
+    "prepTime": 4,
+    "restTime": 0,
+    "level": 0,
+    "calories": 480,
+    "cost": 1500,
+    "nutrition": {
+      "carbs": 62,
+      "protein": 8,
+      "fat": 22,
+      "sodium": 700,
+      "sodiumSource": "부침가루"
+    },
+    "costTop": { "name": "부추", "share": 45 },
+    "diet": ["채식", "비건"],
+    "allergens": ["밀"],
+    "tools": [
+      { "name": "프라이팬", "required": true },
+      { "name": "뒤집개", "required": true }
+    ],
+    "tips": "반죽은 얇게 펴고 기름을 넉넉히 둘러야 가장자리가 바삭해요. 찬물로 반죽하면 더 바삭해요.",
+    "storage": "냉장 1일, 다시 데울 때는 기름 없이 팬에 구워요.",
+    "ingredients": [
+      { "name": "부추", "amount": 150, "unit": "g" },
+      { "name": "부침가루", "amount": 150, "unit": "g" },
+      { "name": "물", "amount": 180, "unit": "ml" },
+      { "name": "양파", "amount": 50, "unit": "g" },
+      { "name": "청양고추", "amount": 1, "unit": "개" },
+      { "name": "식용유", "amount": 3, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "손질",
+        "text": "부추는 5cm 길이로, 양파는 채 썰고 청양고추는 송송 썬다.",
+        "minutes": 4,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "반죽",
+        "text": "부침가루와 찬물을 섞고 채소를 넣어 가볍게 버무린다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "부치기",
+        "text": "기름을 넉넉히 두른 팬에 반죽을 얇게 펴고 앞뒤로 노릇하게 부친다.",
+        "minutes": 8,
+        "heat": "중불",
+        "passive": false,
+        "technique": "heat_control"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "부침",
+    "emoji": "🥞",
+    "color": "#E3F0CF"
+  },
+  {
+    "name": "두부조림",
+    "subtitle": "노릇하게 구워 칼칼하게 졸인 두부",
+    "category": "반찬",
+    "reason": "두부 한 모로 저렴하게 단백질 반찬을 만들 수 있어요.",
+    "pair": "흰쌀밥, 김치",
+    "time": 13,
+    "prepTime": 2,
+    "restTime": 0,
+    "level": 0,
+    "calories": 230,
+    "cost": 1300,
+    "nutrition": { "carbs": 8, "protein": 15, "fat": 15, "sodium": 1000, "sodiumSource": "간장" },
+    "costTop": { "name": "두부", "share": 55 },
+    "diet": ["채식", "비건", "고단백"],
+    "allergens": ["대두", "밀"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "두부 물기를 키친타월로 충분히 빼야 구울 때 부서지지 않아요.",
+    "storage": "냉장 보관하고 3일 안에 드세요.",
+    "ingredients": [
+      { "name": "두부", "amount": 300, "unit": "g" },
+      { "name": "간장", "amount": 2, "unit": "큰술" },
+      { "name": "고춧가루", "amount": 0.5, "unit": "큰술" },
+      { "name": "설탕", "amount": 0.5, "unit": "큰술" },
+      { "name": "다진 마늘", "amount": 0.5, "unit": "큰술" },
+      { "name": "대파", "amount": 20, "unit": "g" },
+      { "name": "물", "amount": 100, "unit": "ml" },
+      { "name": "식용유", "amount": 1, "unit": "큰술" }
+    ],
+    "steps": [
+      {
+        "title": "두부 손질",
+        "text": "두부를 1cm 두께로 썰어 키친타월로 물기를 뺀다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "굽기",
+        "text": "기름 두른 팬에 두부를 앞뒤로 노릇하게 굽는다.",
+        "minutes": 6,
+        "heat": "중불",
+        "passive": false,
+        "technique": "heat_control"
+      },
+      {
+        "title": "졸이기",
+        "text": "물, 간장, 고춧가루, 설탕, 마늘, 대파를 섞어 붓고 국물이 자작해질 때까지 졸인다.",
+        "minutes": 5,
+        "heat": "중약불",
+        "passive": true,
+        "technique": "basic"
+      }
+    ],
+    "cuisine": "korean",
+    "method": "조림",
+    "emoji": "🍱",
+    "color": "#F7E6CF"
+  },
+  {
+    "name": "프렌치토스트",
+    "subtitle": "버터 향 가득한 달콤한 브런치",
+    "category": "간식",
+    "reason": "식빵과 달걀로 10분 만에 만드는 아침 메뉴예요.",
+    "pair": "우유, 과일",
+    "time": 10,
+    "prepTime": 2,
+    "restTime": 0,
+    "level": 0,
+    "calories": 390,
+    "cost": 1300,
+    "nutrition": { "carbs": 50, "protein": 13, "fat": 15, "sodium": 450, "sodiumSource": "식빵" },
+    "costTop": { "name": "식빵", "share": 40 },
+    "diet": ["채식"],
+    "allergens": ["밀", "난류", "우유", "대두"],
+    "tools": [{ "name": "프라이팬", "required": true }],
+    "tips": "약불에서 천천히 구워야 속까지 촉촉하게 익고 겉이 타지 않아요.",
+    "storage": "만든 즉시 드시는 게 가장 맛있어요.",
+    "ingredients": [
+      { "name": "식빵", "amount": 4, "unit": "장" },
+      { "name": "달걀", "amount": 2, "unit": "개" },
+      { "name": "우유", "amount": 100, "unit": "ml" },
+      { "name": "설탕", "amount": 1, "unit": "큰술" },
+      { "name": "버터", "amount": 15, "unit": "g" },
+      { "name": "시나몬 가루", "amount": 1, "unit": "꼬집" }
+    ],
+    "steps": [
+      {
+        "title": "달걀물 만들기",
+        "text": "달걀, 우유, 설탕, 시나몬 가루를 곱게 섞는다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "빵 적시기",
+        "text": "식빵 앞뒤를 달걀물에 충분히 적신다.",
+        "minutes": 2,
+        "heat": "없음",
+        "passive": false,
+        "technique": "basic"
+      },
+      {
+        "title": "굽기",
+        "text": "버터를 녹인 팬에 식빵을 올려 앞뒤로 노릇하게 굽는다.",
+        "minutes": 6,
+        "heat": "약불",
+        "passive": false,
+        "technique": "heat_control"
+      }
+    ],
+    "cuisine": "dessert",
+    "method": "구이",
+    "emoji": "🍞",
+    "color": "#FBE5C8"
+  }
+]

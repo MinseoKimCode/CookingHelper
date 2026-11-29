@@ -1,4 +1,6 @@
 import io
+import sys
+import types
 import unittest
 from unittest.mock import patch
 
@@ -61,6 +63,61 @@ class ApiTests(unittest.TestCase):
             with self.assertLogs("hankki.yolo", level="ERROR"):
                 self.assertEqual(self.post().status_code, 503)
         self.assertEqual(self.post().status_code, 200)
+
+
+class FakeCommunicate:
+    """Stands in for edge_tts.Communicate so tests never reach Microsoft."""
+
+    calls = []
+    fail = False
+
+    def __init__(self, text, voice, rate="+0%"):
+        FakeCommunicate.calls.append((text, voice, rate))
+
+    async def stream(self):
+        if FakeCommunicate.fail:
+            raise ConnectionError("blocked")
+        yield {"type": "WordBoundary"}
+        yield {"type": "audio", "data": b"\xff\xf3" + b"a" * 300}
+
+
+class TtsTests(ApiTests):
+    def setUp(self):
+        super().setUp()
+        FakeCommunicate.calls = []
+        FakeCommunicate.fail = False
+        self.edge = patch.dict(sys.modules, {"edge_tts": types.SimpleNamespace(Communicate=FakeCommunicate)})
+        self.edge.start()
+
+    def tearDown(self):
+        self.edge.stop()
+        super().tearDown()
+
+    def speak(self, body, **headers):
+        return self.client.post("/tts", json=body, headers=headers)
+
+    def test_text_becomes_mp3_with_the_requested_voice(self):
+        response = self.speak({"text": " 1단계,  양파를\n볶아요. ", "voice": "ko-KR-InJoonNeural", "rate": "-4%"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "audio/mpeg")
+        self.assertTrue(response.content.startswith(b"\xff\xf3"))
+        self.assertEqual(FakeCommunicate.calls, [("1단계, 양파를 볶아요.", "ko-KR-InJoonNeural", "-4%")])
+
+    def test_bad_input_and_missing_key_never_reach_edge(self):
+        for body in [{}, {"text": ""}, {"text": "가" * 601}, {"text": "안녕", "voice": "bad"},
+                     {"text": "안녕", "rate": "fast"}]:
+            self.assertEqual(self.speak(body).status_code, 400)
+        with patch("app.KEY", "private-key"):
+            self.assertEqual(self.speak({"text": "안녕"}).status_code, 401)
+            self.assertEqual(
+                self.speak({"text": "안녕"}, Authorization="Bearer private-key").status_code, 200
+            )
+        self.assertEqual(len(FakeCommunicate.calls), 1)
+
+    def test_edge_failure_is_a_retryable_error(self):
+        FakeCommunicate.fail = True
+        with self.assertLogs("hankki.yolo", level="WARNING"):
+            self.assertEqual(self.speak({"text": "안녕"}).status_code, 503)
 
 
 if __name__ == "__main__":

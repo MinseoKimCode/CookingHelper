@@ -1,11 +1,58 @@
-import React from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import {
+  Image,
+  Pressable,
+  Text,
+  View,
+  type ImageStyle,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, ui } from '../theme';
 import { assetUrl } from '../services/api';
 import { compactCount } from '../recipeTools';
 import { cuisineOptions, missingCount, type Recipe } from '../types';
 import { useApp } from '../state/AppProvider';
+
+/** The recipe photo, or its emoji on a tinted tile when there is no photo. */
+function Thumb({
+  recipe,
+  image,
+  emojiSize,
+  style,
+}: {
+  recipe: Recipe;
+  image?: string;
+  emojiSize: number;
+  style: StyleProp<ImageStyle>;
+}) {
+  const [failed, setFailed] = useState(false);
+  if (image && !failed)
+    return (
+      <Image
+        source={{ uri: image }}
+        style={[{ backgroundColor: recipe.color || colors.fill }, style]}
+        resizeMode="cover"
+        onError={() => setFailed(true)}
+      />
+    );
+  return (
+    <View
+      accessible={false}
+      style={[
+        style as StyleProp<ViewStyle>,
+        {
+          backgroundColor: recipe.color || colors.fill,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+      ]}
+    >
+      <Text style={{ fontSize: emojiSize }}>{recipe.emoji || '🍽️'}</Text>
+    </View>
+  );
+}
 
 /** Photo card for carousels and grids. `list` renders the same recipe as a compact row. */
 export function RecipeCard({
@@ -24,7 +71,7 @@ export function RecipeCard({
   list?: boolean;
 }) {
   const needed = missingCount(recipe);
-  const { tutorial, views } = useApp();
+  const { views } = useApp();
   const count = views[recipe.id] || recipe.video?.views || 0;
   const meta = [
     `${recipe.time}분`,
@@ -39,14 +86,10 @@ export function RecipeCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${recipe.name} ${saved ? '저장 취소' : '저장'}`}
-      accessibilityState={{ selected: saved }}
+      aria-selected={saved}
       onPress={onSave}
       hitSlop={10}
-      style={[
-        { padding: 6 },
-        tutorial?.id === 'save' &&
-          !saved && { borderWidth: 2, borderColor: colors.green, borderRadius: 16 },
-      ]}
+      style={{ padding: 6 }}
     >
       <Ionicons
         name={saved ? 'bookmark' : 'bookmark-outline'}
@@ -68,14 +111,14 @@ export function RecipeCard({
           paddingVertical: 10,
           borderRadius: 12,
           backgroundColor: pressed ? colors.fill : 'transparent',
-          borderWidth: tutorial?.id === 'recipe' ? 2 : 0,
-          borderColor: colors.green,
         })}
       >
         <View>
-          <Image
-            source={{ uri: image }}
-            style={{ width: 76, height: 76, borderRadius: 14, backgroundColor: colors.fill }}
+          <Thumb
+            recipe={recipe}
+            image={image}
+            emojiSize={34}
+            style={{ width: 76, height: 76, borderRadius: 14 }}
           />
           {!!recipe.video && (
             <View
@@ -123,14 +166,13 @@ export function RecipeCard({
             borderRadius: 16,
             overflow: 'hidden',
             backgroundColor: colors.fill,
-            borderWidth: tutorial?.id === 'recipe' ? 2 : 0,
-            borderColor: colors.green,
           }}
         >
-          <Image
-            source={{ uri: image }}
+          <Thumb
+            recipe={recipe}
+            image={image}
+            emojiSize={56}
             style={{ width: '100%', aspectRatio: 4 / 3 }}
-            resizeMode="cover"
           />
           {!!recipe.video && (
             <View

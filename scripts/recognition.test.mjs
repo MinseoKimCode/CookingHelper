@@ -24,6 +24,22 @@ test('multiple boxes produce one ingredient with its best confidence', () => {
   assert.deepEqual(selectedIngredientNames(candidates, []), []);
 });
 
+test('OpenAI fallback names without boxes become selectable candidates without a score', () => {
+  const candidates = recognitionCandidates({
+    detections: [],
+    ingredients: ['달걀', '양파', '달걀'],
+  });
+  assert.deepEqual(
+    candidates.map((item) => [item.name, item.selected, item.confidence]),
+    [
+      ['달걀', true, null],
+      ['양파', true, null],
+    ],
+  );
+  assert.deepEqual(selectedIngredientNames(candidates, []), ['달걀', '양파']);
+  assert.deepEqual(recognitionCandidates({ detections: [], ingredients: [] }), []);
+});
+
 test('normalized boxes track the image in portrait and landscape without cropping', () => {
   const frame = detectionFrame([0.1, 0.2, 0.5, 0.8]);
   assert.equal(frame.left, '10%');

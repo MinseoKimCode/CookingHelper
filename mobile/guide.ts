@@ -26,7 +26,6 @@ export function resolveGuide(
   context: GuideContext,
   activities: GuideActivity[],
   reaction: GuideMessage | null,
-  tutorial: GuideMessage | null = null,
 ): GuideMessage {
   const active = [...activities].sort((a, b) => b.priority - a.priority)[0];
   if (context.searching && (!active || active.priority < 90))
@@ -36,7 +35,6 @@ export function resolveGuide(
       message: '재료와 조리법을 검토하고 있어요. 기다리는 동안 다른 탭을 둘러봐도 괜찮아요.',
     };
   if (active && active.priority >= 50) return active;
-  if (tutorial) return tutorial;
   if (reaction) return reaction;
   if (active) return active;
   switch (context.tab) {
@@ -65,8 +63,8 @@ export function resolveGuide(
           }
         : {
             mood: 'idle',
-            title: '어떤 요리가 마음에 드나요?',
-            message: '메뉴를 둘러보거나, 냉장고 재료로 나에게 맞는 요리를 찾아봐요.',
+            title: '냉장고에 뭐 있어요?',
+            message: '재료만 알려주면 바로 맞춤 메뉴를 찾아볼게요. 사진을 보여줘도 좋아요!',
             action: 'pantry',
             actionLabel: '내 재료 알려주기',
           };

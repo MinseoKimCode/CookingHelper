@@ -134,6 +134,13 @@ class YoutubeApi {
                     item.path("contentDetails").path("duration").asString("PT0S")
                 ).getSeconds();
             } catch (RuntimeException ignored) {}
+            boolean described = RECIPE_HINT.matcher(
+                snippet.path("description").asString("")
+            ).find();
+            // "true" only for captions the creator uploaded; auto-generated ones are not reported.
+            boolean captions = "true".equals(
+                item.path("contentDetails").path("caption").asString("")
+            );
             result
                 .addObject()
                 .put("id", id)
@@ -147,11 +154,10 @@ class YoutubeApi {
                 .put("views", item.path("statistics").path("viewCount").asLong(0))
                 .put("likes", item.path("statistics").path("likeCount").asLong(0))
                 .put("seconds", seconds)
-                // Descriptions listing ingredients can be turned into recipes; most Shorts have none.
-                .put(
-                    "recipeReady",
-                    RECIPE_HINT.matcher(snippet.path("description").asString("")).find()
-                );
+                .put("captions", captions)
+                // A recipe can be made from a description listing ingredients or from captions;
+                // most Shorts have neither.
+                .put("recipeReady", described || captions);
         }
         return result;
     }
@@ -166,7 +172,9 @@ class YoutubeApi {
     ObjectNode search(
         @RequestParam String q,
         @RequestParam(defaultValue = "12") int max,
-        @RequestParam(defaultValue = "relevance") String order
+        @RequestParam(defaultValue = "relevance") String order,
+        /** Only videos with a recipe in the description or with captions. */
+        @RequestParam(defaultValue = "false") boolean ready
     ) {
         String query = q.trim();
         if (
@@ -184,7 +192,8 @@ class YoutubeApi {
                 "type",
                 "video",
                 "maxResults",
-                String.valueOf(max),
+                // Filtering drops many Shorts, so ask for more; a search costs the same quota.
+                String.valueOf(ready ? Math.min(50, max * 3) : max),
                 "q",
                 query + " 레시피",
                 "regionCode",
@@ -209,6 +218,10 @@ class YoutubeApi {
         var sorted = new ArrayList<JsonNode>();
         list.forEach(sorted::add);
         sorted.sort(Comparator.comparing((JsonNode v) -> !v.path("recipeReady").asBoolean()));
+        if (ready) {
+            sorted.removeIf(v -> !v.path("recipeReady").asBoolean());
+            if (sorted.size() > max) sorted.subList(max, sorted.size()).clear();
+        }
         var result = json.createObjectNode();
         result.putArray("videos").addAll(sorted);
         return result;

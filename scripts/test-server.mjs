@@ -8,17 +8,25 @@ export async function startTestServer(storage, extra = []) {
   );
   if (jars.length !== 1) throw new Error('Run npm test to build the server first');
   const java = process.env.JAVA_HOME ? join(process.env.JAVA_HOME, 'bin', 'java') : 'java';
+  const defaults = [
+    '--server.port=0',
+    '--server.address=127.0.0.1',
+    '--OPENAI_API_KEY=',
+    `--COMMUNITY_STORAGE=${join(storage, 'community')}`,
+    `--RECIPE_STATS_STORAGE=${join(storage, 'stats')}`,
+    `--MODERATION_STORAGE=${join(storage, 'moderation')}`,
+    `--RECIPE_PHOTO_STORAGE=${join(storage, 'photos')}`,
+    '--STARTER_RECIPES=false',
+  ];
+  // Spring joins repeated options, so an override must replace its default.
+  const key = (arg) => arg.split('=')[0];
+  const overridden = new Set(extra.map(key));
   const processHandle = spawn(
     java,
     [
       '-jar',
       join('build/libs', jars[0]),
-      '--server.port=0',
-      '--server.address=127.0.0.1',
-      '--OPENAI_API_KEY=',
-      `--COMMUNITY_STORAGE=${join(storage, 'community')}`,
-      `--RECIPE_STATS_STORAGE=${join(storage, 'stats')}`,
-      `--MODERATION_STORAGE=${join(storage, 'moderation')}`,
+      ...defaults.filter((arg) => !overridden.has(key(arg))),
       ...extra,
     ],
     { stdio: ['ignore', 'pipe', 'pipe'] },

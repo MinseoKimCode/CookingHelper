@@ -4,13 +4,23 @@ export interface RecognizedIngredient {
   original: string;
   name: string;
   selected: boolean;
-  confidence: number;
+  /** null for OpenAI fallback results, which have no boxes or scores. */
+  confidence: number | null;
 }
-export function recognitionCandidates(result: Recognition): RecognizedIngredient[] {
+export function recognitionCandidates(
+  result: Pick<Recognition, 'detections'> & Partial<Pick<Recognition, 'ingredients'>>,
+): RecognizedIngredient[] {
+  if (!result.detections.length)
+    return [...new Set(result.ingredients || [])].map((name) => ({
+      original: name,
+      name,
+      selected: true,
+      confidence: null,
+    }));
   const candidates = new Map<string, RecognizedIngredient>();
   for (const detection of result.detections) {
     const previous = candidates.get(detection.name);
-    if (!previous || previous.confidence < detection.confidence)
+    if (!previous || (previous.confidence ?? 0) < detection.confidence)
       candidates.set(detection.name, {
         original: detection.name,
         name: detection.name,

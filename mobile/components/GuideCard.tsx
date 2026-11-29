@@ -1,13 +1,22 @@
 import { LayoutScrollView } from './LayoutScrollView';
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Monster } from './Monster';
 import { useGuidance } from '../state/AppProvider';
 import { colors } from '../theme';
 import type { GuideAction, MonsterMood } from '../guide';
 import type { Tab } from '../types';
-import { stepLabels, tutorialSteps } from '../tutorial';
 
 const moodLabels: Record<MonsterMood, string> = {
   idle: '함께 있어요',
@@ -27,7 +36,7 @@ const destinations: { action: GuideAction; label: string }[] = [
 ];
 /**
  * `bar` (phones, recipe sheets): one quiet line until tapped, so the monster never covers the screen.
- * `panel` (wide sidebar): the full card. A running tutorial always shows its message and buttons.
+ * `panel` (wide sidebar): the full card.
  */
 function GuideCardContent({
   navigationEnabled = true,
@@ -38,17 +47,9 @@ function GuideCardContent({
 }) {
   const {
     guide,
-    tab,
     setTab,
     recommend,
     searching,
-    tutorial,
-    tutorialStep,
-    tutorialCompleted,
-    startTutorial,
-    nextTutorial,
-    skipTutorial,
-    stopTutorial,
     aiGuideAnswer,
     aiGuideBusy,
     aiGuideError,
@@ -57,11 +58,36 @@ function GuideCardContent({
   const [expanded, setExpanded] = useState(false);
   const [greeting, setGreeting] = useState(false);
   const [question, setQuestion] = useState('');
+  const [taps, setTaps] = useState(0);
+  const [talking, setTalking] = useState(false);
+  const entrance = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!greeting) return;
     const timer = setTimeout(() => setGreeting(false), 1800);
     return () => clearTimeout(timer);
   }, [greeting]);
+  // A new message: the monster "says" it (mouth moves for about as long as reading
+  // the title takes) and the text rises into place like a speech bubble.
+  const spoken = (aiGuideAnswer?.message || '') + guide.title + guide.message;
+  useEffect(() => {
+    setTalking(true);
+    entrance.setValue(0);
+    const rise = Animated.timing(entrance, {
+      toValue: 1,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    rise.start();
+    const timer = setTimeout(
+      () => setTalking(false),
+      Math.min(3200, 900 + guide.title.length * 70),
+    );
+    return () => {
+      rise.stop();
+      clearTimeout(timer);
+    };
+  }, [spoken, entrance, guide.title.length]);
   const mood = aiGuideBusy
     ? 'thinking'
     : greeting && (guide.mood === 'idle' || guide.mood === 'happy')
@@ -72,10 +98,10 @@ function GuideCardContent({
     else setTab(action);
   }
   const bar = variant === 'bar';
-  const detailed = !bar || expanded || !!tutorial;
+  const detailed = !bar || expanded;
   const actions = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-      {!tutorial && guide.action && navigationEnabled && (
+      {guide.action && navigationEnabled && (
         <Pressable
           accessibilityRole="button"
           disabled={guide.action === 'recommend' && searching}
@@ -85,109 +111,41 @@ function GuideCardContent({
           <Text style={s.actionText}>{guide.actionLabel}</Text>
         </Pressable>
       )}
-      {tutorial?.event === 'continue' && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={nextTutorial}
-          style={[s.action, { backgroundColor: colors.green }]}
-        >
-          <Text style={[s.actionText, { color: 'white' }]}>
-            {tutorial.id === 'welcome'
-              ? '함께 시작하기'
-              : tutorial.id === 'complete'
-                ? '안내 마치기'
-                : tutorial.nextLabel || '다음'}
-          </Text>
-        </Pressable>
-      )}
-      {tutorial?.event !== 'continue' &&
-        tutorial?.action &&
-        tutorial.action !== tab &&
-        navigationEnabled && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={searching}
-            onPress={() => act(tutorial.action!)}
-            style={s.action}
-          >
-            <Text style={s.actionText}>{tutorial.actionLabel}</Text>
-          </Pressable>
-        )}
-      {tutorial && tutorial.event !== 'continue' && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={skipTutorial}
-          style={[s.action, { backgroundColor: 'transparent' }]}
-        >
-          <Text style={[s.actionText, { color: colors.muted }]}>건너뛰기</Text>
-        </Pressable>
-      )}
-      {!bar && !tutorial && !tutorialCompleted && navigationEnabled && (
-        <Pressable accessibilityRole="button" onPress={startTutorial} style={s.action}>
-          <Text style={s.actionText}>사용법 둘러보기</Text>
-        </Pressable>
-      )}
     </View>
   );
   return (
-    <View style={[s.card, bar && s.bar, !!tutorial && s.tutorialCard]} testID="monster-guide">
-      {tutorial && (
-        <View style={s.progress}>
-          <View style={[s.row, { justifyContent: 'space-between' }]}>
-            <Text style={s.kicker}>
-              {tutorial.id === 'welcome'
-                ? '시작하기 전에'
-                : tutorial.id === 'complete'
-                  ? '둘러보기 완료'
-                  : `${stepLabels[tutorial.id]} · ${tutorialStep}/${tutorialSteps.length - 2}`}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="사용 안내 닫기"
-              onPress={stopTutorial}
-              hitSlop={8}
-              style={{
-                minWidth: 32,
-                minHeight: 32,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="close" size={18} color={colors.muted} />
-            </Pressable>
-          </View>
-          <View
-            accessibilityRole="progressbar"
-            accessibilityLabel="사용 안내 진행"
-            accessibilityValue={{ min: 0, max: tutorialSteps.length - 1, now: tutorialStep ?? 0 }}
-            style={s.track}
-          >
-            <View
-              style={{
-                height: 3,
-                backgroundColor: colors.green,
-                width: `${((tutorialStep ?? 0) / (tutorialSteps.length - 1)) * 100}%`,
-              }}
-            />
-          </View>
-        </View>
-      )}
+    <View style={[s.card, bar && s.bar]} testID="monster-guide">
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={expanded ? '한끼 안내 접기' : '한끼 안내 펼치기'}
-        accessibilityState={{ expanded }}
+        aria-expanded={expanded}
         disabled={!bar}
         onPress={() => {
           setGreeting(true);
+          setTaps((count) => count + 1);
           setExpanded(!expanded);
         }}
         style={[s.row, { alignItems: detailed ? 'flex-start' : 'center' }]}
       >
-        <View style={{ width: tutorial ? 32 : bar ? 40 : 60, alignItems: 'center' }}>
-          <Monster mood={mood} size={tutorial ? 32 : bar ? 40 : 60} />
+        <View style={{ width: bar ? 40 : 60, alignItems: 'center' }}>
+          <Monster
+            mood={mood}
+            size={bar ? 40 : 60}
+            replay={taps}
+            talking={talking && mood !== 'thinking'}
+          />
         </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          {!bar && !tutorial && <Text style={s.kicker}>한끼 · {moodLabels[guide.mood]}</Text>}
+        <Animated.View
+          style={{
+            flex: 1,
+            gap: 2,
+            opacity: entrance,
+            transform: [
+              { translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) },
+            ],
+          }}
+        >
+          {!bar && <Text style={s.kicker}>한끼 · {moodLabels[guide.mood]}</Text>}
           <Text
             style={[s.title, bar && { fontSize: 14 }]}
             numberOfLines={detailed ? undefined : 1}
@@ -195,13 +153,10 @@ function GuideCardContent({
           >
             {guide.title}
           </Text>
-          <Text
-            style={s.message}
-            numberOfLines={tutorial && !expanded ? 3 : detailed ? undefined : 1}
-          >
+          <Text style={s.message} numberOfLines={detailed ? undefined : 1}>
             {guide.message}
           </Text>
-        </View>
+        </Animated.View>
         {bar && (
           <Ionicons
             name={expanded ? 'chevron-up' : 'chevron-down'}
@@ -224,9 +179,7 @@ function GuideCardContent({
           </Pressable>
         )}
       </Pressable>
-      {detailed && (
-        <View style={{ paddingLeft: tutorial ? 0 : bar ? 52 : 72, paddingTop: 6 }}>{actions}</View>
-      )}
+      {detailed && <View style={{ paddingLeft: bar ? 52 : 72, paddingTop: 6 }}>{actions}</View>}
       {expanded && (
         <LayoutScrollView
           style={{ maxHeight: 280 }}
@@ -291,20 +244,6 @@ function GuideCardContent({
                   <Text style={s.actionText}>{item.label}</Text>
                 </Pressable>
               ))}
-              {!tutorial && (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    startTutorial();
-                    setExpanded(false);
-                  }}
-                  style={s.action}
-                >
-                  <Text style={s.actionText}>
-                    {tutorialCompleted ? '사용법 다시 보기' : '사용법 둘러보기'}
-                  </Text>
-                </Pressable>
-              )}
             </View>
           )}
         </LayoutScrollView>
@@ -313,10 +252,7 @@ function GuideCardContent({
   );
 }
 const s = StyleSheet.create({
-  progress: { maxWidth: 1000, width: '100%', alignSelf: 'center', gap: 6, marginBottom: 8 },
-  track: { height: 3, backgroundColor: colors.line, borderRadius: 3, overflow: 'hidden' },
   card: { backgroundColor: colors.surface, borderRadius: 20, padding: 18 },
-  tutorialCard: { borderWidth: 1, borderColor: colors.line, paddingTop: 6, paddingBottom: 10 },
   bar: {
     borderRadius: 16,
     marginHorizontal: 12,

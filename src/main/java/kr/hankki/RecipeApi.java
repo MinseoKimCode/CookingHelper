@@ -1,5 +1,6 @@
 package kr.hankki;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
@@ -12,20 +13,24 @@ class RecipeApi {
 
     private final RecipeService recipes;
     private final YoloRecognition recognition;
+    private final TtsApi tts;
 
-    RecipeApi(RecipeService recipes, YoloRecognition recognition) {
+    RecipeApi(RecipeService recipes, YoloRecognition recognition, TtsApi tts) {
         this.recipes = recipes;
         this.recognition = recognition;
+        this.tts = tts;
     }
 
     @GetMapping("/status")
     Map<?, ?> status() {
-        return recipes.status();
+        var status = new java.util.LinkedHashMap<Object, Object>(recipes.status());
+        status.put("ttsEnabled", tts.enabled());
+        return status;
     }
 
     @PostMapping("/recognize")
-    Map<?, ?> recognize(@RequestBody JsonNode body) {
-        return recognition.recognize(body);
+    Map<?, ?> recognize(@RequestBody JsonNode body, HttpServletRequest request) {
+        return recognition.recognize(body, request.getRemoteAddr());
     }
 
     @PostMapping("/recommend")

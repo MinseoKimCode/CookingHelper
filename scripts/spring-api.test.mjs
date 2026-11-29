@@ -103,12 +103,15 @@ before(async () => {
           title: `영상 ${id}`,
           channelTitle: '시험 요리 채널',
           channelId: 'UC' + 'a'.repeat(22),
-          description: '재료: 김치 1컵, 밥 2공기',
+          // b: captions only · d: neither (a typical Short) · others: recipe in the description
+          description: ['bbbbbbbbbbb', 'ddddddddddd'].includes(id)
+            ? '오늘의 브이로그'
+            : '재료: 김치 1컵, 밥 2공기',
           publishedAt: '2026-11-01T00:00:00Z',
           thumbnails: { high: { url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` } },
         },
         statistics: { viewCount: id === 'bbbbbbbbbbb' ? '900' : '120', likeCount: '7' },
-        contentDetails: { duration: 'PT5M30S' },
+        contentDetails: { duration: 'PT5M30S', caption: id === 'bbbbbbbbbbb' ? 'true' : 'false' },
       });
       const result =
         kind === 'search'
@@ -119,7 +122,11 @@ before(async () => {
                       { id: { channelId: 'UC' + 'a'.repeat(22) } },
                       { id: { channelId: 'UC' + 'b'.repeat(22) } },
                     ]
-                  : [{ id: { videoId: 'aaaaaaaaaaa' } }, { id: { videoId: 'bbbbbbbbbbb' } }],
+                  : [
+                      { id: { videoId: 'ddddddddddd' } },
+                      { id: { videoId: 'aaaaaaaaaaa' } },
+                      { id: { videoId: 'bbbbbbbbbbb' } },
+                    ],
             }
           : kind === 'videos'
             ? { items: url.searchParams.get('id').split(',').map(video) }
@@ -183,6 +190,9 @@ before(async () => {
             {
               calories: 320,
               cost: 2500,
+              // Adds up to 320kcal (12·4 + 14·4 + 24·9); 간장 is not an ingredient, so it is dropped.
+              nutrition: { carbs: 12, protein: 14, fat: 24, sodium: 520, sodiumSource: '간장' },
+              costTop: { name: '달걀', share: 60 },
               diet: ['채식', '없는표시'],
               allergens: ['난류'],
               tools: [
@@ -201,7 +211,16 @@ before(async () => {
             25,
             settings.servings,
             cuisine,
-            { calories: 640, cost: 12000, diet: ['비건', '채식'], allergens: ['대두'] },
+            {
+              calories: 640,
+              cost: 12000,
+              // Only 125kcal against 640 stated: inconsistent, so the server drops it.
+              nutrition: { carbs: 10, protein: 10, fat: 5, sodium: 300, sodiumSource: '두부' },
+              // Not an ingredient of this dish: dropped.
+              costTop: { name: '소고기', share: 70 },
+              diet: ['비건', '채식'],
+              allergens: ['대두'],
+            },
           ),
         ],
       };
@@ -240,6 +259,7 @@ before(async () => {
       `--RECIPE_PHOTO_STORAGE=${join(storage, 'photos')}`,
       `--RECIPE_STATS_STORAGE=${join(storage, 'stats')}`,
       `--MODERATION_STORAGE=${join(storage, 'moderation')}`,
+      '--STARTER_RECIPES=false',
       '--YOUTUBE_API_KEY=yt-key',
       `--YOUTUBE_BASE_URL=http://127.0.0.1:${provider.address().port}/youtube/v3`,
       `--YOUTUBE_WEB_URL=http://127.0.0.1:${provider.address().port}`,
@@ -318,6 +338,14 @@ test('menu browsing calls AI generation and independent review, preserving AI or
   assert.ok(result.recipes.every((r) => r.source === 'ai' && r.id.startsWith('ai-')));
   assert.equal(fixture.requests.length - before, 2);
 });
+test('AI nutrition is kept only when it adds up to the calories and names real ingredients', async () => {
+  const [egg, tofu] = (await (await recommend()).json()).recipes;
+  assert.deepEqual(egg.nutrition, { carbs: 12, protein: 14, fat: 24, sodium: 520 });
+  assert.deepEqual(egg.costTop, { name: '달걀', share: 60 });
+  assert.equal(tofu.nutrition, undefined);
+  assert.equal(tofu.costTop, undefined);
+  assert.equal(tofu.calories, 640);
+});
 test('invalid filters, servings and recommendation preferences are rejected before AI calls', async () => {
   const before = fixture.requests.length;
   for (const change of [
@@ -391,7 +419,7 @@ test('AI failure or rejected review never returns a hardcoded menu', async () =>
     fixture.reject = false;
   }
 });
-test('guide questions and tutorial context reach AI without accepting executable actions', async () => {
+test('guide questions reach AI without accepting executable actions', async () => {
   const response = await post('/api/guide', {
     event: 'question',
     question: '불을 얼마나 줄여야 하나요?',
@@ -402,6 +430,7 @@ test('guide questions and tutorial context reach AI without accepting executable
   assert.equal(result.title, 'AI 길라잡이 답변');
   assert.equal(result.action, undefined);
   assert.equal(result.mood, undefined);
+  // The tutorial was removed, so its event is no longer accepted.
   assert.equal(
     (
       await post('/api/guide', {
@@ -410,7 +439,7 @@ test('guide questions and tutorial context reach AI without accepting executable
         context: { tutorial: { id: 'ingredients' } },
       })
     ).status,
-    200,
+    400,
   );
   assert.equal(
     (await post('/api/guide', { event: 'question', question: '', context: {} })).status,
@@ -591,12 +620,28 @@ test('YouTube search and channels come from the Data API with statistics', async
   const videos = (
     await (await fetch(`${base}/api/youtube/videos?q=${encodeURIComponent('김치볶음밥')}`)).json()
   ).videos;
+  // Convertible videos come first; the plain search still lists the rest.
   assert.deepEqual(
-    videos.map((v) => [v.id, v.views, v.seconds]),
+    videos.map((v) => [v.id, v.views, v.seconds, v.captions, v.recipeReady]),
     [
-      ['aaaaaaaaaaa', 120, 330],
-      ['bbbbbbbbbbb', 900, 330],
+      ['aaaaaaaaaaa', 120, 330, false, true],
+      ['bbbbbbbbbbb', 900, 330, true, true],
+      ['ddddddddddd', 120, 330, false, false],
     ],
+  );
+  // The home preview asks for convertible videos only: description recipe or captions.
+  const ready = (
+    await (
+      await fetch(`${base}/api/youtube/videos?q=${encodeURIComponent('집밥')}&ready=true&max=2`)
+    ).json()
+  ).videos;
+  assert.deepEqual(
+    ready.map((v) => v.id),
+    ['aaaaaaaaaaa', 'bbbbbbbbbbb'],
+  );
+  assert.ok(
+    fixture.youtube.some((call) => call.includes('maxResults=6')),
+    'a filtered search asks YouTube for extra candidates',
   );
   assert.ok(
     fixture.youtube.some((call) =>

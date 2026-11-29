@@ -12,6 +12,8 @@ export default tseslint.config(
       'archive/**',
       'CookingHelper/**',
       '.expo/**',
+      'test-results/**',
+      'playwright-report/**',
     ],
   },
   js.configs.recommended,
@@ -21,7 +23,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
-    files: ['**/*.{ts,tsx,mjs}'],
+    files: ['**/*.{ts,tsx,mjs,js}'],
     languageOptions: { globals: { ...globals.browser, ...globals.node, __DEV__: 'readonly' } },
     rules: {
       '@typescript-eslint/no-unused-vars': [

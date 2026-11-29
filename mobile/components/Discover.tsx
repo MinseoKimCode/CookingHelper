@@ -12,7 +12,8 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { api, assetUrl } from '../services/api';
-import { useApp } from '../state/AppProvider';
+import { useApp, useGuidance } from '../state/AppProvider';
+import { MonsterSays } from './MonsterHelper';
 import { colors, radius, ui } from '../theme';
 import { compactCount, duration } from '../recipeTools';
 import { Button, Choice, ListRow, Section, type IconName } from './ui';
@@ -46,7 +47,25 @@ const cuisineGlyphs: Partial<
 /** Large greeting and the ingredient search card at the top of home. */
 export function HomeHero({ onSearch }: { onSearch: (names: string[]) => void }) {
   const app = useApp();
+  const { guide: says } = useGuidance();
   const [draft, setDraft] = useState('');
+  const [pets, setPets] = useState(0);
+  // The hero hosts the guide on home, so the small top bar steps aside while it is shown.
+  useEffect(() => {
+    app.setGuideDocked(true);
+    return () => app.setGuideDocked(false);
+  }, [app.setGuideDocked]);
+  function pet() {
+    setPets((count) => count + 1);
+    app.reactGuide(
+      {
+        mood: 'happy',
+        title: '헤헤, 간지러워요!',
+        message: '오늘도 맛있는 한 끼 같이 만들어봐요.',
+      },
+      2600,
+    );
+  }
   const hour = new Date().getHours();
   const meal = hour < 10 ? '아침' : hour < 15 ? '점심' : hour < 21 ? '저녁' : '야식';
   function submit() {
@@ -66,6 +85,30 @@ export function HomeHero({ onSearch }: { onSearch: (names: string[]) => void }) 
           뭘 해먹을까요?
         </Text>
       </View>
+      <MonsterSays
+        mood={says.mood}
+        title={says.title}
+        message={says.message}
+        size={104}
+        cheer={pets}
+        replay={pets}
+        onPressMonster={pet}
+      >
+        {says.action && says.actionLabel && (
+          <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+            <Button
+              small
+              secondary
+              disabled={says.action === 'recommend' && app.searching}
+              onPress={() =>
+                says.action === 'recommend' ? void app.recommend() : app.setTab(says.action!)
+              }
+            >
+              {says.actionLabel}
+            </Button>
+          </View>
+        )}
+      </MonsterSays>
       <View style={ui.card}>
         <Text style={ui.label}>냉장고에 있는 재료로 찾아볼게요</Text>
         <TextInput
@@ -169,7 +212,7 @@ export function CategoryRow({
               <Pressable
                 key={option.value}
                 accessibilityRole="button"
-                accessibilityState={{ selected }}
+                aria-selected={selected}
                 accessibilityLabel={`${option.label} 요리`}
                 onPress={() => onChange(option.value)}
                 style={{ alignItems: 'center', gap: 6, width: 62 }}
@@ -367,7 +410,9 @@ export function VideoCard({
   onRecipe: () => void;
 }) {
   return (
-    <View style={{ width, gap: 8 }}>
+    // Cards in a row stretch to the same height; the button sits at the bottom so
+    // one- and two-line titles still line their buttons up.
+    <View style={{ width, flexGrow: 1, gap: 8 }}>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={`${video.title} 유튜브에서 보기`}
@@ -399,21 +444,24 @@ export function VideoCard({
           </Text>
         )}
       </Pressable>
-      <Text style={[ui.label, { fontSize: 14 }]} numberOfLines={2}>
+      <Text style={[ui.label, { fontSize: 14, lineHeight: 20, minHeight: 40 }]} numberOfLines={2}>
         {video.title}
       </Text>
-      <Text style={[ui.muted, { fontSize: 12 }]} numberOfLines={1}>
-        {video.channel} · 조회수 {compactCount(video.views)}회
-      </Text>
-      {video.recipeReady === false ? (
-        <Button small ghost icon="create-outline" onPress={onRecipe}>
-          설명 붙여넣고 정리
-        </Button>
-      ) : (
+      {/* Channel and views on separate lines so a long channel name never hides the count. */}
+      <View style={{ gap: 2 }}>
+        <Text style={[ui.muted, { fontSize: 12 }]} numberOfLines={1}>
+          {video.channel}
+        </Text>
+        <Text style={[ui.muted, { fontSize: 12 }]} numberOfLines={1}>
+          조회수 {compactCount(video.views)}회
+        </Text>
+      </View>
+      <View style={{ marginTop: 'auto' }}>
+        {/* Every video tries first; pasting is offered only if that fails. */}
         <Button small secondary icon="sparkles" busy={busy} onPress={onRecipe}>
           레시피로 정리
         </Button>
-      )}
+      </View>
     </View>
   );
 }

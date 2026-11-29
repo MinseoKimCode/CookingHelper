@@ -1,0 +1,8 @@
+# Keep LF in working copies so Prettier checks match CI on Windows (core.autocrlf).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.pt binary
+*.jar binary
+*.pptx binary

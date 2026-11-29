@@ -309,6 +309,8 @@ class RecipeService {
         prompt += """
          prepTime은 손질 시간(분), restTime은 숙성·재움·식힘처럼 자리를 비워도 되는 대기 시간(분, 없으면 0)입니다.
          calories는 1인분 추정 열량(kcal), cost는 한국 마트 기준 1인분 추정 재료비(원)입니다.
+         nutrition은 1인분 추정 탄수화물·단백질·지방(g)과 나트륨(mg)이며 calories와 맞아야 합니다(탄수화물·단백질 4kcal/g, 지방 9kcal/g). sodiumSource는 나트륨을 가장 많이 내는 재료 이름을 재료 목록 표기 그대로 쓰세요.
+         costTop은 1인분 재료비에서 가장 비싼 재료(재료 목록 표기 그대로)와 그 비중(%)입니다.
          diet는 실제로 해당하는 표시만, allergens는 양념을 포함한 모든 재료에 실제 포함된 한국 알레르기 유발 성분만 고르세요. 간장·된장·고추장은 대두와 밀, 떡볶이떡·면·빵가루·부침가루는 밀, 마요네즈는 난류, 버터·치즈는 우유, 굴소스는 조개류와 대두처럼 가공 양념의 원재료 성분도 빠짐없이 표시하세요.
          tools는 칼, 도마, 프라이팬처럼 실제 필요한 조리 도구를 배열 항목 하나에 도구 하나씩, 한국어 한두 단어로 쓰세요. required는 없으면 만들기 어려운 경우만 true입니다.
          tips는 맛을 결정하는 핵심 요령을 2~4문장으로, storage는 남은 음식 보관 방법과 기간을 한 문장으로 쓰세요.
@@ -613,6 +615,8 @@ class RecipeService {
     private static final String DETAIL_FIELDS = """
      prepTime은 손질 시간(분), restTime은 숙성·재움·식힘처럼 자리를 비워도 되는 대기 시간(분, 없으면 0)입니다.
      calories는 1인분 추정 열량(kcal), cost는 한국 마트 기준 1인분 추정 재료비(원)입니다.
+     nutrition은 1인분 추정 탄수화물·단백질·지방(g)과 나트륨(mg)이며 calories와 맞아야 합니다(탄수화물·단백질 4kcal/g, 지방 9kcal/g). sodiumSource는 나트륨을 가장 많이 내는 재료 이름을 재료 목록 표기 그대로 쓰세요.
+     costTop은 1인분 재료비에서 가장 비싼 재료(재료 목록 표기 그대로)와 그 비중(%)입니다.
      diet는 실제로 해당하는 표시만, allergens는 양념을 포함한 모든 재료에 실제 포함된 한국 알레르기 유발 성분만 고르세요.
      tools는 칼, 도마, 프라이팬처럼 실제 필요한 조리 도구를 배열 항목 하나에 도구 하나씩, 한국어 한두 단어로 쓰세요. required는 없으면 만들기 어려운 경우만 true입니다.
      tips는 맛을 결정하는 핵심 요령을 2~4문장으로, storage는 남은 음식 보관 방법과 기간을 한 문장으로 쓰세요.
@@ -747,6 +751,8 @@ class RecipeService {
         if (!number(r.path("restTime"), 0, 1440)) r.remove("restTime");
         if (!number(r.path("calories"), 30, 3000)) r.remove("calories");
         if (!number(r.path("cost"), 300, 100000)) r.remove("cost");
+        cleanNutrition(r);
+        cleanCostTop(r);
         for (var key : List.of("tips", "storage")) if (!hasText(r, key)) r.remove(key);
         r.set("diet", ai.json.valueToTree(allowed(r.path("diet"), DIET_TAGS)));
         // The AI label is a starting point; ingredient names add any allergen it missed (over-warning is the safe side).
@@ -779,6 +785,78 @@ class RecipeService {
         r.set("tools", tools);
         for (var step : r.path("steps"))
             ((ObjectNode) step).put("passive", step.path("passive").asBoolean(false));
+    }
+
+    private static boolean grams(JsonNode node, double max) {
+        return (
+            node.isNumber() &&
+            Double.isFinite(node.asDouble()) &&
+            node.asDouble() >= 0 &&
+            node.asDouble() <= max
+        );
+    }
+
+    /** The ingredient as written in the recipe, or "" when the AI named something not in it. */
+    private static String ingredientNamed(JsonNode recipe, String name) {
+        String wanted = name.replace(" ", "");
+        if (wanted.isEmpty()) return "";
+        for (var item : recipe.path("ingredients")) {
+            String own = item.path("name").asString("").trim();
+            String compact = own.replace(" ", "");
+            if (
+                !compact.isEmpty() && (compact.contains(wanted) || wanted.contains(compact))
+            ) return own;
+        }
+        return "";
+    }
+
+    /**
+     * AI nutrition is an estimate, so it is kept only when every value is in range and the
+     * macros add up to the stated calories (4/4/9 kcal per gram, within 30% or 60kcal).
+     */
+    static void cleanNutrition(ObjectNode r) {
+        var n = r.path("nutrition");
+        if (
+            !n.isObject() ||
+            !grams(n.path("carbs"), 400) ||
+            !grams(n.path("protein"), 300) ||
+            !grams(n.path("fat"), 300) ||
+            !number(n.path("sodium"), 0, 10000)
+        ) {
+            r.remove("nutrition");
+            return;
+        }
+        double carbs = n.path("carbs").asDouble(),
+            protein = n.path("protein").asDouble();
+        double fat = n.path("fat").asDouble();
+        double kcal = 4 * carbs + 4 * protein + 9 * fat;
+        int stated = r.path("calories").asInt(0);
+        if (
+            kcal < 20 || (r.has("calories") && Math.abs(kcal - stated) > Math.max(60, stated * 0.3))
+        ) {
+            r.remove("nutrition");
+            return;
+        }
+        var clean = r
+            .objectNode()
+            .put("carbs", Math.round(carbs * 10) / 10.0)
+            .put("protein", Math.round(protein * 10) / 10.0)
+            .put("fat", Math.round(fat * 10) / 10.0)
+            .put("sodium", n.path("sodium").asInt());
+        String source = ingredientNamed(r, n.path("sodiumSource").asString("").trim());
+        if (!source.isEmpty()) clean.put("sodiumSource", source);
+        r.set("nutrition", clean);
+    }
+
+    /** Most expensive ingredient and its share of the cost; dropped unless it names a real ingredient. */
+    static void cleanCostTop(ObjectNode r) {
+        var top = r.path("costTop");
+        String name = ingredientNamed(r, top.path("name").asString("").trim());
+        if (!r.has("cost") || name.isEmpty() || !number(top.path("share"), 1, 100)) {
+            r.remove("costTop");
+            return;
+        }
+        r.set("costTop", r.objectNode().put("name", name).put("share", top.path("share").asInt()));
     }
 
     private static List<String> allowed(JsonNode array, Set<String> values) {

@@ -1,12 +1,12 @@
 import type { BackupData } from '../backup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import { deduct, restore } from '../inventory';
 import { api } from '../services/api';
 import { defaultSettings, loadStorage, saveStorage, type Stored } from '../services/storage';
 import type { CookLog, Recipe, Settings, ShoppingItem, Tab } from '../types';
 import { localToday, mergeShopping } from '../recipeTools';
 import { resolveGuide, type GuideActivity, type GuideMessage } from '../guide';
-import { advanceTutorial, skipTutorialStep, tutorialSteps, type TutorialEvent } from '../tutorial';
 
 export function useAppState() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
@@ -20,6 +20,8 @@ export function useAppState() {
   const [notice, setNotice] = useState('');
   const [aiEnabled, setAiEnabled] = useState<boolean | null>(null);
   const [youtubeEnabled, setYoutubeEnabled] = useState(false);
+  // The server's natural voice (edge-tts) is on, so cooking steps can use it.
+  const [ttsEnabled, setTtsEnabled] = useState(false);
   const [tab, setTabState] = useState<Tab>('recipes');
   const [results, setResults] = useState<Recipe[]>([]);
   const [resultSettings, setResultSettings] = useState<Settings>(defaultSettings);
@@ -30,10 +32,8 @@ export function useAppState() {
   const activeRequest = useRef<AbortController | null>(null);
   const writes = useRef(Promise.resolve());
   const persistenceVersion = useRef(0);
+  const pendingWrite = useRef<(() => void) | null>(null);
   const recent = useRef<string[]>([]);
-  const [tutorialStep, setTutorialStep] = useState<number | null>(null);
-  const [tutorialCompleted, setTutorialCompleted] = useState(false);
-  const tutorial = tutorialStep === null ? null : tutorialSteps[tutorialStep] || null;
   const [aiGuideAnswer, setAiGuideAnswer] = useState<{ title: string; message: string } | null>(
     null,
   );
@@ -46,34 +46,13 @@ export function useAppState() {
     step: number | null;
     running: boolean;
   } | null>(null);
-  const tutorialEvent = useCallback((event: TutorialEvent) => {
-    setTutorialStep((index) => advanceTutorial(index, event));
-  }, []);
-  const setTab = useCallback(
-    (value: Tab) => {
-      setTabState(value);
-      if (value === 'community') tutorialEvent('communityOpened');
-    },
-    [tutorialEvent],
-  );
-  function startTutorial() {
-    setTutorialStep(0);
-    setTabState('pantry');
-  }
-  function nextTutorial() {
-    if (tutorial?.id === 'welcome') setTabState('pantry');
-    if (tutorial?.id === 'complete') setTutorialCompleted(true);
-    tutorialEvent('continue');
-  }
-  function skipTutorial() {
-    setTutorialStep(skipTutorialStep);
-  }
-  function stopTutorial() {
-    setTutorialStep(null);
-  }
+  const setTab = useCallback((value: Tab) => setTabState(value), []);
   const [guideActivities, setGuideActivities] = useState<Record<string, GuideActivity>>({});
   const [guideReaction, setGuideReaction] = useState<GuideMessage | null>(null);
   const [guideOverlays, setGuideOverlays] = useState<Record<string, boolean>>({});
+  // True while a screen shows the guide in-place (home hero), so the top bar steps aside.
+  // Starts true: the app opens on home, whose hero hosts the guide, so the bar never flashes.
+  const [guideDocked, setGuideDocked] = useState(true);
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setGuideActivity = useCallback((id: string, activity: GuideActivity | null) => {
     setGuideActivities((current) => {
@@ -114,7 +93,6 @@ export function useAppState() {
         },
         Object.values(guideActivities),
         guideReaction,
-        tutorial,
       ),
     [
       tab,
@@ -124,12 +102,10 @@ export function useAppState() {
       searching,
       guideActivities,
       guideReaction,
-      tutorial,
     ],
   );
   const guideContextKey = JSON.stringify([
     tab,
-    tutorialStep,
     settings,
     guideRecipe?.recipe.id,
     guideRecipe?.step,
@@ -155,7 +131,6 @@ export function useAppState() {
         {
           screen: tab,
           settings,
-          tutorial,
           previousAnswer: aiGuideAnswer,
           recipe: guideRecipe
             ? {
@@ -191,8 +166,6 @@ export function useAppState() {
       setLogs(data.logs);
       setViewer(data.viewer);
       setNickname(data.nickname);
-      setTutorialStep(data.tutorialStep);
-      setTutorialCompleted(data.tutorialCompleted);
       setReady(true);
     } catch {
       setStorageError('저장한 데이터를 읽지 못했어요. 기기의 저장 공간 접근을 확인해주세요.');
@@ -205,6 +178,7 @@ export function useAppState() {
       .then((s) => {
         setAiEnabled(s.aiEnabled);
         setYoutubeEnabled(!!s.youtubeEnabled);
+        setTtsEnabled(!!s.ttsEnabled);
       })
       .catch(() => setAiEnabled(null));
     return () => activeRequest.current?.abort();
@@ -216,19 +190,34 @@ export function useAppState() {
       saved,
       viewer,
       nickname,
-      tutorialStep,
-      tutorialCompleted,
       logs,
     };
     const version = persistenceVersion.current;
-    const timeout = setTimeout(() => {
-      if (version !== persistenceVersion.current) return;
+    const write = () => {
+      if (version !== persistenceVersion.current || pendingWrite.current !== write) return;
+      pendingWrite.current = null;
       writes.current = writes.current
         .then(() => saveStorage(data))
         .catch(() => setNotice('변경 내용을 기기에 저장하지 못했어요. 저장 공간을 확인해주세요.'));
-    }, 200);
+    };
+    pendingWrite.current = write;
+    const timeout = setTimeout(write, 200);
     return () => clearTimeout(timeout);
-  }, [settings, saved, viewer, nickname, tutorialStep, tutorialCompleted, logs, ready]);
+  }, [settings, saved, viewer, nickname, logs, ready]);
+  // Writes are batched for 200ms. Flush at once when the app goes to the background or the
+  // tab closes, so a change made just before (e.g. saving a recipe) is not lost if the OS kills it.
+  useEffect(() => {
+    const flush = () => pendingWrite.current?.();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') flush();
+    });
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    if (web) window.addEventListener('pagehide', flush);
+    return () => {
+      subscription.remove();
+      if (web) window.removeEventListener('pagehide', flush);
+    };
+  }, []);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 6000);
@@ -284,7 +273,6 @@ export function useAppState() {
     setSettings(restore);
   }
   function toggleSaved(recipe: Recipe) {
-    if (!saved.some((r) => r.id === recipe.id)) tutorialEvent('recipeSaved');
     if (!saved.some((r) => r.id === recipe.id))
       reactGuide({
         mood: 'happy',
@@ -352,7 +340,6 @@ export function useAppState() {
       setResultMessage(result.message || '');
       setResultMode(result.mode);
       setTab('recipes');
-      if (result.recipes.length) tutorialEvent('recommendationsReceived');
       reactGuide(
         result.recipes.length
           ? {
@@ -390,7 +377,7 @@ export function useAppState() {
   async function restoreBackup(data: BackupData) {
     persistenceVersion.current++;
     cancelSearch();
-    const stored: Stored = { ...data, viewer, tutorialStep, tutorialCompleted };
+    const stored: Stored = { ...data, viewer };
     const write = writes.current.then(() => saveStorage(stored));
     writes.current = write.catch(() => undefined);
     await write;
@@ -430,6 +417,7 @@ export function useAppState() {
     setNotice,
     aiEnabled,
     youtubeEnabled,
+    ttsEnabled,
     tab,
     setTab,
     results,
@@ -444,14 +432,8 @@ export function useAppState() {
     reactGuide,
     setGuideOverlay,
     guideModalOpen: Object.keys(guideOverlays).length > 0,
-    tutorial,
-    tutorialStep,
-    tutorialCompleted,
-    startTutorial,
-    nextTutorial,
-    skipTutorial,
-    stopTutorial,
-    tutorialEvent,
+    guideDocked,
+    setGuideDocked,
     aiGuideAnswer,
     aiGuideBusy,
     aiGuideError,

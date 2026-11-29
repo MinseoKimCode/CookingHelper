@@ -1,5 +1,5 @@
-import { LayoutScrollView } from './LayoutScrollView';
-import React, { useEffect, useId, useRef, type ReactNode } from 'react';
+import { LayoutScrollView, PhoneFrame } from './LayoutScrollView';
+import React, { useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -49,7 +49,8 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      aria-disabled={disabled || busy}
+      aria-busy={busy}
       disabled={disabled || busy}
       onPress={onPress}
       style={({ pressed }) => [
@@ -98,7 +99,7 @@ export function Choice<T extends string | number>({
       <Pressable
         key={option.value}
         accessibilityRole="button"
-        accessibilityState={{ selected }}
+        aria-selected={selected}
         onPress={() => onChange(option.value)}
         style={[s.choice, selected && s.selected]}
       >
@@ -124,54 +125,6 @@ export function Choice<T extends string | number>({
     </ScrollView>
   ) : (
     <View style={ui.row}>{pills}</View>
-  );
-}
-
-/** Segmented control: a grey track with a white thumb on the selected option. */
-export function Tabs<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <View
-      accessibilityRole="tablist"
-      style={{ flexDirection: 'row', backgroundColor: colors.line, borderRadius: 12, padding: 3 }}
-    >
-      {options.map((option) => {
-        const selected = value === option.value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(option.value)}
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              paddingVertical: 9,
-              borderRadius: 10,
-              backgroundColor: selected ? colors.surface : 'transparent',
-            }}
-          >
-            <Text
-              numberOfLines={1}
-              style={{
-                fontSize: 14,
-                fontWeight: selected ? '700' : '500',
-                color: selected ? colors.ink : colors.muted,
-              }}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -411,6 +364,7 @@ export function Sheet({
   footer?: ReactNode;
 }) {
   const { notice, setNotice, setGuideOverlay } = useSession();
+  const frame = useContext(PhoneFrame);
   const overlayId = useId();
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -438,8 +392,15 @@ export function Sheet({
       animationType="slide"
       onRequestClose={onClose}
       presentationStyle="pageSheet"
+      // In 모바일 mode on a wide screen, keep the page around the phone frame visible.
+      transparent={frame !== null}
     >
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <SafeAreaView
+        style={[
+          { flex: 1, backgroundColor: colors.background },
+          frame !== null && { width: '100%', maxWidth: frame, alignSelf: 'center' },
+        ]}
+      >
         <View style={s.sheetHeader}>
           <Pressable
             accessibilityRole="button"

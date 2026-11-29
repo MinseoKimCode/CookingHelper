@@ -1,3 +1,5 @@
+import type { Nutrition } from './nutrition.ts';
+
 export type Level = 0 | 1 | 2;
 export type Cuisine =
   | 'all'
@@ -13,7 +15,6 @@ export type Cuisine =
 export type Filter = 'all' | 'ready' | 'ten' | 'quick' | 'thirty' | 'easy' | 'light';
 export type Theme = '' | 'taste' | 'seasonal' | 'budget';
 export type Diet = 'none' | 'vegetarian' | 'vegan' | 'lowcal' | 'highprotein';
-export type Sort = 'recommended' | 'popular' | 'time' | 'name' | 'calories';
 export type Tab = 'pantry' | 'recipes' | 'saved' | 'kitchen' | 'community';
 export interface Ingredient {
   name: string;
@@ -28,7 +29,9 @@ export interface Detection {
   box: [number, number, number, number];
 }
 export interface Recognition {
-  provider: 'yolo';
+  /** 'openai' only when YOLO found nothing and the server fell back to OpenAI vision. */
+  provider: 'yolo' | 'openai';
+  message?: string;
   ingredients: string[];
   image: { width: number; height: number };
   detections: Detection[];
@@ -66,10 +69,17 @@ export interface Recipe {
     sourceUrl?: string;
     licenseUrl?: string;
   };
+  /** Shown on a tinted tile when the recipe has no photo (starter recipes). */
+  emoji?: string;
+  color?: string;
   prepTime?: number;
   restTime?: number;
   calories?: number;
   cost?: number;
+  /** Per-serving AI estimate, kept by the server only when it adds up to the calories. */
+  nutrition?: Nutrition;
+  /** Most expensive ingredient and its share (%) of the per-serving cost. */
+  costTop?: { name: string; share: number };
   diet?: string[];
   allergens?: string[];
   tools?: { name: string; required: boolean }[];
@@ -170,6 +180,8 @@ export interface Video {
   likes: number;
   seconds: number;
   recipeReady?: boolean;
+  /** Creator-uploaded captions exist (auto-generated ones are not reported by YouTube). */
+  captions?: boolean;
 }
 export interface YtChannel {
   id: string;
@@ -217,16 +229,6 @@ export const cuisineOptions: { value: Cuisine; label: string }[] = [
   { value: 'dessert', label: '디저트' },
   { value: 'other', label: '기타' },
 ];
-export const cuisineIcons: Partial<Record<Cuisine, string>> = {
-  korean: '🍚',
-  chinese: '🥟',
-  japanese: '🍣',
-  western: '🍝',
-  asian: '🍜',
-  snack: '🍢',
-  fusion: '🌮',
-  dessert: '🍰',
-};
 export const filterOptions: { value: Filter; label: string }[] = [
   { value: 'all', label: '모든 조건' },
   { value: 'ready', label: '바로 가능' },
@@ -235,13 +237,6 @@ export const filterOptions: { value: Filter; label: string }[] = [
   { value: 'thirty', label: '30분 안에' },
   { value: 'easy', label: '초보도 성공' },
   { value: 'light', label: '가볍게 500kcal↓' },
-];
-export const sortOptions: { value: Sort; label: string }[] = [
-  { value: 'recommended', label: '추천순' },
-  { value: 'popular', label: '인기순' },
-  { value: 'time', label: '조리시간순' },
-  { value: 'name', label: '이름순' },
-  { value: 'calories', label: '칼로리 낮은순' },
 ];
 export const dietOptions: { value: Diet; label: string }[] = [
   { value: 'none', label: '제한 없음' },

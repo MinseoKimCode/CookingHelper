@@ -56,7 +56,7 @@ export function RecognitionResult({
               key={index}
               accessibilityRole="checkbox"
               accessibilityLabel={`${candidate?.name || detection.name} 탐지 ${Math.round(detection.confidence * 100)}퍼센트`}
-              accessibilityState={{ checked: !!candidate?.selected }}
+              aria-checked={!!candidate?.selected}
               onPress={() => toggle(detection.name)}
               style={{
                 position: 'absolute',
@@ -83,7 +83,13 @@ export function RecognitionResult({
           );
         })}
       </View>
-      {!candidates.length && (
+      {result.provider === 'openai' && (
+        <Text style={ui.muted}>
+          기본 인식으로 찾지 못해 AI로 다시 확인했어요. 이름이 맞는지 꼭 확인해주세요.
+        </Text>
+      )}
+      {!!result.message && <Text style={ui.muted}>{result.message}</Text>}
+      {!candidates.length && !result.message && (
         <Text style={ui.muted}>
           인식한 재료가 없어요. 재료가 잘 보이게 다시 찍거나 아래에 직접 적어주세요.
         </Text>
@@ -93,7 +99,7 @@ export function RecognitionResult({
           <Pressable
             accessibilityRole="checkbox"
             accessibilityLabel={`${item.name || item.original} 선택`}
-            accessibilityState={{ checked: item.selected }}
+            aria-checked={item.selected}
             onPress={() => toggle(item.original)}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
           >
@@ -105,7 +111,11 @@ export function RecognitionResult({
           </Pressable>
           <View style={{ flex: 1 }}>
             <Field
-              label={`${item.original} · 신뢰도 ${Math.round(item.confidence * 100)}%`}
+              label={
+                item.confidence === null
+                  ? `${item.original} · AI 인식`
+                  : `${item.original} · 신뢰도 ${Math.round(item.confidence * 100)}%`
+              }
               accessibilityLabel={`${item.original} 인식 이름 수정`}
               value={item.name}
               maxLength={40}
@@ -128,7 +138,7 @@ export function RecognitionResult({
         multiline
       />
       <Text style={ui.muted}>
-        기본 인식: 사과·바나나·당근·브로콜리·오렌지. 다른 재료는 직접 추가해주세요.
+        기본 인식: 사과·바나나·당근·브로콜리·오렌지. 하나도 찾지 못하면 AI로 한 번 더 확인해요.
       </Text>
       <View style={ui.row}>
         <Button small disabled={!names.length || invalidName} onPress={() => onConfirm(names)}>

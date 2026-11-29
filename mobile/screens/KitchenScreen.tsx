@@ -87,7 +87,7 @@ function ShoppingList() {
         >
           <Pressable
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: !!item.checked }}
+            aria-checked={!!item.checked}
             accessibilityLabel={`${item.name} 구매 ${item.checked ? '완료' : '전'}`}
             onPress={() => toggle(item.name)}
             style={[ui.row, { flex: 1, flexWrap: 'nowrap' }]}

@@ -7,19 +7,30 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "kr.hankki.app"
+      "bundleIdentifier": "kr.hankki.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "kr.hankki.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/app/adaptive-icon.png",
-        "backgroundColor": "#F6F8EF"
+        "backgroundColor": "#191F28"
       },
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"]
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "name": "한끼 · 나의 요리 도우미",
-      "output": "single"
+      "output": "single",
+      "favicon": "./assets/app/favicon.png"
     },
     "plugins": [
       [
@@ -37,7 +48,15 @@
         {
           "image": "./assets/app/splash.png",
           "imageWidth": 200,
-          "backgroundColor": "#F6F8EF"
+          "backgroundColor": "#F2F4F6"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
         }
       ]
     ],
@@ -45,7 +64,7 @@
     "splash": {
       "image": "./assets/app/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#F6F8EF"
+      "backgroundColor": "#F2F4F6"
     }
   }
 }

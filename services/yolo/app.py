@@ -1,13 +1,15 @@
-"""Private inference service: only Spring Boot should call /detect."""
+"""Private service for Spring Boot only: YOLO photo detection (/detect) and voice (/tts)."""
 
+import asyncio
 import hmac
 import logging
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from detector import Detector, INGREDIENTS, InvalidPhoto, MAX_BYTES, open_photo
@@ -55,13 +57,58 @@ def infer(data: bytes):
         LOCK.release()
 
 
-@app.post("/detect")
-async def detect(request: Request):
+def authorize(request: Request):
     if KEY and not hmac.compare_digest(
         request.headers.get("authorization", "").encode("utf-8"),
         ("Bearer " + KEY).encode("utf-8"),
     ):
         raise HTTPException(401, "인증이 필요해요.")
+
+
+VOICE = re.compile(r"[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural")
+RATE = re.compile(r"[+-]\d{1,2}%")
+MAX_TTS_TEXT = 600
+
+
+@app.post("/tts")
+async def tts(request: Request):
+    """Natural Korean voice through edge-tts (Edge's read-aloud voices, no key).
+
+    Unofficial: if Microsoft changes the service this fails, and Spring Boot then lets
+    the app fall back to the device voice. Spring Boot caches every clip on disk.
+    """
+    authorize(request)
+    try:
+        body = await request.json()
+    except ValueError as error:
+        raise HTTPException(400, "JSON 본문이 필요해요.") from error
+    text = " ".join(str(body.get("text", "")).split())
+    voice = str(body.get("voice", "ko-KR-SunHiNeural"))
+    rate = str(body.get("rate", "+0%"))
+    if not text or len(text) > MAX_TTS_TEXT or not VOICE.fullmatch(voice) or not RATE.fullmatch(rate):
+        raise HTTPException(400, "음성으로 바꿀 문장을 확인해주세요.")
+    try:
+        import edge_tts
+
+        async def collect():
+            audio = bytearray()
+            async for chunk in edge_tts.Communicate(text, voice, rate=rate).stream():
+                if chunk.get("type") == "audio":
+                    audio.extend(chunk["data"])
+            return bytes(audio)
+
+        audio = await asyncio.wait_for(collect(), timeout=20)
+    except Exception as error:
+        LOG.warning("edge-tts failed: %s", error)
+        raise HTTPException(503, "음성을 만들지 못했어요.") from error
+    if len(audio) < 100:
+        raise HTTPException(503, "음성을 만들지 못했어요.")
+    return Response(audio, media_type="audio/mpeg")
+
+
+@app.post("/detect")
+async def detect(request: Request):
+    authorize(request)
     if request.headers.get("content-type", "").split(";")[0].strip() not in {
         "image/jpeg", "image/png", "image/webp",
     }:

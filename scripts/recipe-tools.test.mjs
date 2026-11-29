@@ -10,7 +10,6 @@ import {
   recipeFaq,
   scaleAmount,
   shoppingText,
-  sortRecipes,
 } from '../mobile/recipeTools.ts';
 
 test('servings scale amounts and spoon measures convert to ml', () => {
@@ -64,25 +63,7 @@ test('cook stats count this month, streaks and favourites', () => {
   });
   assert.equal(daysUntil('2026-11-29', '2026-11-26'), 3);
 });
-test('sorting and FAQ use the recipe details', () => {
-  const a = { id: 'a', name: '나물', time: 20, calories: 200 },
-    b = { id: 'b', name: '가지', time: 10 };
-  assert.deepEqual(
-    sortRecipes([a, b], 'time').map((r) => r.id),
-    ['b', 'a'],
-  );
-  assert.deepEqual(
-    sortRecipes([a, b], 'name').map((r) => r.id),
-    ['b', 'a'],
-  );
-  assert.deepEqual(
-    sortRecipes([b, a], 'calories').map((r) => r.id),
-    ['a', 'b'],
-  );
-  assert.deepEqual(
-    sortRecipes([a, b], 'popular', { b: 3 }).map((r) => r.id),
-    ['b', 'a'],
-  );
+test('FAQ uses the recipe details', () => {
   const faq = recipeFaq({
     name: '국수',
     servings: 2,

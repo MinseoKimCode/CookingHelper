@@ -70,3 +70,30 @@ test('ownership receipt stays valid when a React state updater executes later', 
   assert.deepEqual(queued({}), { comment: 'a'.repeat(64) });
   assert.equal(response.ownerToken, 'a'.repeat(64));
 });
+test('healthy data without a shopping list is not copied to the corrupt key on every start', async () => {
+  const settings = {
+    ingredients: ['달걀'],
+    pantry: [],
+    excluded: [],
+    level: 0,
+    servings: 2,
+    cuisine: 'all',
+    maxExtraIngredients: 2,
+    resultCount: 6,
+    diet: 'none',
+  };
+  for (const stored of [settings, { shopping: [], ...settings }]) {
+    const { load, values } = storageWith(
+      JSON.stringify({
+        saved: [],
+        settings: stored,
+        viewer: '01010101-0101-4101-8101-010101010101',
+        nickname: '',
+        logs: [],
+      }),
+    );
+    const data = await load();
+    assert.equal(JSON.stringify(data.settings.ingredients), '["달걀"]');
+    assert.equal(values.has('hankki.mobile.v1.corrupt'), false);
+  }
+});

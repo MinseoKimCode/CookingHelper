@@ -10,8 +10,6 @@ export interface Stored {
   settings: Settings;
   viewer: string;
   nickname: string;
-  tutorialStep: number | null;
-  tutorialCompleted: boolean;
   logs: CookLog[];
 }
 export const defaultSettings: Settings = {
@@ -39,6 +37,14 @@ function createViewerId() {
     hex.slice(20),
   ].join('-');
 }
+/** JSON with sorted object keys, so key order alone never looks like a change. */
+function stable(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v,
+  );
+}
 export async function loadStorage(): Promise<Stored> {
   const raw = await AsyncStorage.getItem(KEY);
   if (raw) {
@@ -46,15 +52,14 @@ export async function loadStorage(): Promise<Stored> {
       const data = JSON.parse(raw);
       if (!data || typeof data !== 'object' || Array.isArray(data))
         throw new Error('Invalid storage');
-      const recovered = recoverLocalData(
-        {
-          ...data,
-          settings: { ...data.settings, shopping: migrateShopping(data.settings?.shopping) },
-        },
-        defaultSettings,
-      );
+      // Migration fills in fields (e.g. an empty shopping list); that is not corruption.
+      const migrated = {
+        ...data.settings,
+        shopping: migrateShopping(data.settings?.shopping),
+      };
+      const recovered = recoverLocalData({ ...data, settings: migrated }, defaultSettings);
       if (
-        JSON.stringify(recovered.settings) !== JSON.stringify(data.settings) ||
+        stable(recovered.settings) !== stable(migrated) ||
         recovered.saved.length !== data.saved?.length ||
         recovered.logs.length !== data.logs?.length
       )
@@ -66,11 +71,6 @@ export async function loadStorage(): Promise<Stored> {
           /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(data.viewer)
             ? data.viewer
             : createViewerId(),
-        tutorialStep:
-          Number.isInteger(data.tutorialStep) && data.tutorialStep >= 0 && data.tutorialStep < 9
-            ? data.tutorialStep
-            : null,
-        tutorialCompleted: !!data.tutorialCompleted,
       };
     } catch {
       // Preserve corrupt data before recovered defaults are saved.
@@ -98,8 +98,6 @@ export async function loadStorage(): Promise<Stored> {
         ? oldViewer
         : createViewerId(),
     nickname: oldNickname || '',
-    tutorialStep: null,
-    tutorialCompleted: false,
   };
 }
 export const saveStorage = (data: Stored) => AsyncStorage.setItem(KEY, JSON.stringify(data));

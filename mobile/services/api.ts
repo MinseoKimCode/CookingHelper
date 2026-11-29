@@ -36,6 +36,8 @@ export const API_URL = (
       ? 'http://10.0.2.2:3000'
       : 'http://localhost:3000')
 ).replace(/\/$/, '');
+// A release phone app has no dev host to fall back on, so a missing address is a build mistake.
+const missingReleaseUrl = !configured && !__DEV__ && Platform.OS !== 'web';
 export const assetUrl = (url?: string | null) =>
   !url ? undefined : /^https?:\/\//.test(url) ? url : `${API_URL}${url}`;
 
@@ -45,6 +47,10 @@ export async function request<T>(
   signal?: AbortSignal,
   headers?: Record<string, string>,
 ): Promise<T> {
+  if (missingReleaseUrl)
+    throw new Error(
+      '이 앱은 서버 주소 없이 빌드됐어요. EXPO_PUBLIC_API_URL을 지정해 다시 빌드해주세요.',
+    );
   const controller = new AbortController();
   const abort = () => controller.abort();
   signal?.addEventListener('abort', abort, { once: true });
@@ -90,7 +96,8 @@ export async function request<T>(
   }
 }
 export const api = {
-  status: () => request<{ aiEnabled: boolean; youtubeEnabled?: boolean }>('/api/status'),
+  status: () =>
+    request<{ aiEnabled: boolean; youtubeEnabled?: boolean; ttsEnabled?: boolean }>('/api/status'),
   catalog: (
     query: {
       q?: string;
@@ -118,9 +125,11 @@ export const api = {
     q: string,
     order: 'relevance' | 'viewCount' | 'date' = 'relevance',
     signal?: AbortSignal,
+    /** Only videos with a recipe in the description or with captions. */
+    ready = false,
   ) =>
     request<{ videos: Video[] }>(
-      `/api/youtube/videos?q=${encodeURIComponent(q)}&order=${order}`,
+      `/api/youtube/videos?q=${encodeURIComponent(q)}&order=${order}${ready ? '&ready=true' : ''}`,
       undefined,
       signal,
     ),
@@ -161,7 +170,6 @@ export const api = {
     ),
   rankings: (period: 'today' | 'week' | 'all', signal?: AbortSignal) =>
     request<{ rankings: Ranking[] }>(`/api/rankings?period=${period}`, undefined, signal),
-  recipe: (id: string) => request<Ranking>(`/api/recipes/${encodeURIComponent(id)}`),
   view: (id: string, viewer: string) =>
     request<Ranking>(`/api/recipes/${encodeURIComponent(id)}/view`, { viewer }),
   reviews: (id: string, signal?: AbortSignal) =>
@@ -184,12 +192,7 @@ export const api = {
   recognize: (image: string) => request<Recognition>('/api/recognize', { image }),
   explain: (name: string, reason: string) =>
     request<{ explanation: string }>('/api/explain', { name, reason }),
-  guide: (
-    event: 'question' | 'tutorial' | 'rescue',
-    question: string,
-    context: unknown,
-    signal?: AbortSignal,
-  ) =>
+  guide: (event: 'question' | 'rescue', question: string, context: unknown, signal?: AbortSignal) =>
     request<{ title: string; message: string }>('/api/guide', { event, question, context }, signal),
   feed: (viewer: string, cursor?: string) =>
     request<{ posts: Post[]; nextCursor: string | null }>(

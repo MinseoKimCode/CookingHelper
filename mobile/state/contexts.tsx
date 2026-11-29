@@ -16,16 +16,9 @@ type Recommendations = Pick<
 >;
 type Guidance = Pick<
   State,
-  | 'guide'
-  | 'guideModalOpen'
-  | 'tutorial'
-  | 'tutorialStep'
-  | 'tutorialCompleted'
-  | 'aiGuideAnswer'
-  | 'aiGuideBusy'
-  | 'aiGuideError'
+  'guide' | 'guideModalOpen' | 'guideDocked' | 'aiGuideAnswer' | 'aiGuideBusy' | 'aiGuideError'
 >;
-type Session = Pick<State, 'notice' | 'aiEnabled' | 'youtubeEnabled' | 'tab'>;
+type Session = Pick<State, 'notice' | 'aiEnabled' | 'youtubeEnabled' | 'ttsEnabled' | 'tab'>;
 const ActionsContext = createContext<Actions | null>(null);
 const KitchenContext = createContext<Kitchen | null>(null);
 const RecommendationsContext = createContext<Recommendations | null>(null);
@@ -75,9 +68,7 @@ export function StateContexts({ value, children }: { value: State; children: Rea
   const guidance = useStableObject({
     guide: value.guide,
     guideModalOpen: value.guideModalOpen,
-    tutorial: value.tutorial,
-    tutorialStep: value.tutorialStep,
-    tutorialCompleted: value.tutorialCompleted,
+    guideDocked: value.guideDocked,
     aiGuideAnswer: value.aiGuideAnswer,
     aiGuideBusy: value.aiGuideBusy,
     aiGuideError: value.aiGuideError,
@@ -86,6 +77,7 @@ export function StateContexts({ value, children }: { value: State; children: Rea
     notice: value.notice,
     aiEnabled: value.aiEnabled,
     youtubeEnabled: value.youtubeEnabled,
+    ttsEnabled: value.ttsEnabled,
     tab: value.tab,
   });
   return (

@@ -25,3 +25,10 @@ services/yolo/models/
 services/yolo/.config/
 __pycache__/
 *.pyc
+
+# Cached Azure voice clips
+.tts-cache/
+
+# Playwright browser test output
+test-results/
+playwright-report/

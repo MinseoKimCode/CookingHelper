@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Choice, Empty, Field, PageHeader, Section } from '../components/ui';
 import { RecipeCard } from '../components/RecipeCard';
+import { MonsterWorking } from '../components/MonsterHelper';
 import {
   CategoryRow,
   ChannelList,
@@ -90,6 +91,10 @@ function RecipesScreenContent({
   const [videoNotes, setVideoNotes] = useState('');
   const [needNotes, setNeedNotes] = useState(false);
   const [pendingRecommend, setPendingRecommend] = useState(false);
+  // When a search finds nothing: how many it would find without the chips, and
+  // YouTube videos for the same words that can become recipes (no AI cost to show).
+  const [looseTotal, setLooseTotal] = useState<number | null>(null);
+  const [rescueVideos, setRescueVideos] = useState<Video[]>([]);
   const active = useRef<AbortController | null>(null);
   const owned = app.settings.ingredients,
     pantry = app.settings.pantry;
@@ -143,12 +148,18 @@ function RecipesScreenContent({
     active.current = controller;
     setBusy(true);
     setError('');
+    if (!next) {
+      setLooseTotal(null);
+      setRescueVideos([]);
+    }
+    const q = query.trim();
     try {
       const result = await api.catalog(
-        { q: query.trim(), cuisine, sort, page: next, size: 20, ...filterQuery(filter) },
+        { q, cuisine, sort, page: next, size: 20, ...filterQuery(filter) },
         controller.signal,
       );
       if (controller.signal.aborted) return;
+      if (!next && result.total === 0) void rescueEmptySearch(q, controller.signal);
       const list = result.recipes.map((row) => row.recipe);
       app.setViews((current) => ({
         ...current,
@@ -165,6 +176,32 @@ function RecipesScreenContent({
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
+  }
+  /** Free fallbacks for an empty search; failures just leave them hidden. */
+  async function rescueEmptySearch(q: string, signal: AbortSignal) {
+    const filtered = cuisine !== 'all' || filter !== 'all';
+    await Promise.all([
+      filtered
+        ? api
+            .catalog({ q, size: 1 }, signal)
+            .then((loose) => {
+              if (!signal.aborted) setLooseTotal(loose.total);
+            })
+            .catch(() => undefined)
+        : null,
+      q && app.youtubeEnabled
+        ? api
+            .youtubeVideos(q, 'relevance', signal, true)
+            .then((found) => {
+              if (!signal.aborted) setRescueVideos(found.videos);
+            })
+            .catch(() => undefined)
+        : null,
+    ]);
+  }
+  function clearFilters() {
+    setCuisine('all');
+    setFilter('all');
   }
   /** Paid: asks the AI for new recipes with the current conditions. They join the shared catalog. */
   async function generate() {
@@ -216,7 +253,8 @@ function RecipesScreenContent({
       .catch(() => undefined);
     if (app.youtubeEnabled)
       api
-        .youtubeVideos('집밥', 'viewCount', controller.signal)
+        // The home preview shows only videos that can actually become a recipe.
+        .youtubeVideos('집밥', 'viewCount', controller.signal, true)
         .then((result) => setVideos(result.videos))
         .catch((e) => setVideoError((e as Error).message));
     return () => controller.abort();
@@ -245,23 +283,19 @@ function RecipesScreenContent({
       );
       open(result.recipe);
     } catch (e) {
+      // Only when neither the description nor the captions had a recipe: show the paste box.
       setVideoError((e as Error).message);
       setVideoUrl(url);
       setNeedNotes(true);
+      setView('videos');
     } finally {
       setMaking('');
     }
   }
-  // Videos without ingredients in their description need the user to paste them; others go straight to the AI.
+  // Always try first: the server reads the description and the captions, so a video
+  // whose description lists no ingredients can still become a recipe.
   function pick(video: Video) {
-    if (video.recipeReady !== false) {
-      void makeRecipe(video.url);
-      return;
-    }
-    setVideoUrl(video.url);
-    setNeedNotes(true);
-    setVideoError('이 영상은 설명에 재료가 없어요. 영상에서 본 재료와 순서를 붙여넣어 주세요.');
-    setView('videos');
+    void makeRecipe(video.url);
   }
   function explore(change: { cuisine?: Cuisine; filter?: Filter; theme?: Theme; query?: string }) {
     setCuisine(change.cuisine ?? 'all');
@@ -364,12 +398,7 @@ function RecipesScreenContent({
               : undefined
           }
         >
-          {app.searching && (
-            <View style={ui.row}>
-              <ActivityIndicator color={colors.green} />
-              <Text style={ui.muted}>메뉴를 만들고 검토하고 있어요…</Text>
-            </View>
-          )}
+          {app.searching && <MonsterWorking onCancel={app.cancelSearch} />}
           {app.results.length
             ? listRows(app.results)
             : !app.searching && (
@@ -503,21 +532,36 @@ function RecipesScreenContent({
                 : `레시피 ${total}개`
           }
         >
-          {(busy || generating) && (
-            <View style={[ui.row, { paddingVertical: 6 }]}>
-              <ActivityIndicator color={colors.green} />
-              <Text style={ui.muted}>
-                {generating ? '한끼 AI가 새 레시피를 만들고 검토하고 있어요…' : '불러오는 중…'}
-              </Text>
-            </View>
+          {generating ? (
+            <MonsterWorking note="이 조건에 맞는 새 레시피를 만들고 있어요" />
+          ) : (
+            busy && (
+              <View style={[ui.row, { paddingVertical: 6 }]}>
+                <ActivityIndicator color={colors.green} />
+                <Text style={ui.muted}>불러오는 중…</Text>
+              </View>
+            )
           )}
           {!!error && <Text style={ui.error}>{error}</Text>}
           {shown.length > 0 && listRows(shown)}
           {!shown.length && !busy && !generating && !error && (
-            <Empty
-              title="조건에 맞는 레시피가 아직 없어요"
-              message="아래 버튼으로 한끼 AI에게 새 레시피를 만들어 달라고 해보세요."
-            />
+            <>
+              <Empty
+                title="조건에 맞는 레시피가 아직 없어요"
+                message={
+                  looseTotal
+                    ? `선택한 조건을 빼면 ${looseTotal}개가 있어요.`
+                    : rescueVideos.length
+                      ? '대신 바로 레시피로 만들 수 있는 유튜브 영상을 찾았어요.'
+                      : '아래 버튼으로 한끼 AI에게 새 레시피를 만들어 달라고 해보세요.'
+                }
+              />
+              {!!looseTotal && (
+                <Button secondary icon="options-outline" onPress={clearFilters}>
+                  {`조건 빼고 ${looseTotal}개 보기`}
+                </Button>
+              )}
+            </>
           )}
           {hasMore && !theme && (
             <Button secondary busy={busy} onPress={() => void loadCatalog(page + 1)}>
@@ -525,6 +569,29 @@ function RecipesScreenContent({
             </Button>
           )}
         </Section>
+        {!shown.length && !busy && !generating && rescueVideos.length > 0 && (
+          <Section
+            title={`유튜브에서 찾은 '${query.trim()}' 영상`}
+            detail="설명이나 자막에 레시피가 있어 바로 정리할 수 있어요"
+          >
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 12 }}
+            >
+              {rescueVideos.slice(0, 8).map((video) => (
+                <VideoCard
+                  key={video.id}
+                  width={wide ? 240 : 220}
+                  video={video}
+                  busy={making === video.url}
+                  onRecipe={() => pick(video)}
+                />
+              ))}
+            </ScrollView>
+            {!!videoError && <Text style={ui.error}>{videoError}</Text>}
+          </Section>
+        )}
         <Button
           large
           icon="sparkles"
@@ -549,13 +616,10 @@ function RecipesScreenContent({
       />
       {app.searching && (
         <Section>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <ActivityIndicator color={colors.green} />
-            <Text style={[ui.muted, { flex: 1 }]}>냉장고 재료로 맞춤 메뉴를 만들고 있어요</Text>
-            <Button small ghost onPress={app.cancelSearch}>
-              취소
-            </Button>
-          </View>
+          <MonsterWorking
+            note="냉장고 재료로 맞춤 메뉴를 만들고 있어요"
+            onCancel={app.cancelSearch}
+          />
         </Section>
       )}
       {app.results.length > 0 && (

@@ -93,12 +93,6 @@ class VideoApi {
         }
     }
 
-    @PostMapping("/api/video")
-    Map<String, String> video(@RequestBody JsonNode body) {
-        var video = meta(body.path("url").asString(""));
-        return Map.of("url", video.url(), "title", video.title(), "author", video.author());
-    }
-
     private String watch(Video video) {
         try {
             var request = HttpRequest.newBuilder(URI.create(web + "/watch?v=" + video.id()))

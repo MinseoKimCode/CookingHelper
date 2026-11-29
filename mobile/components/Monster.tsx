@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -11,28 +11,74 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { MonsterMood } from '../guide';
+import {
+  moodDurations,
+  moodPose,
+  nextBlink,
+  nextIdleBeat,
+  popScale,
+  samplePhases,
+  steamWisp,
+  thoughtDot,
+  type Pose,
+} from '../monsterMotion';
 
 const body = require('../../assets/mascot/body.png');
 const chef = require('../../assets/mascot/chef.png');
 const driver = Platform.OS !== 'web';
+/** Feet sit 90 units below the rig centre; squash keeps them on the ground. */
+const FEET = 90;
 
-// Reuse the original character's textured body/hat/hands; animate the rig, not a flat PNG.
+const timing = (
+  value: Animated.Value,
+  toValue: number,
+  duration: number,
+  easing: (v: number) => number = Easing.inOut(Easing.quad),
+) =>
+  Animated.timing(value, {
+    toValue,
+    duration,
+    easing,
+    useNativeDriver: driver,
+    isInteraction: false,
+  });
+
+/**
+ * The guide character. The textured body, hat and hands come from the original artwork;
+ * the rig is animated with keyframed poses from monsterMotion.ts, plus one-shot beats:
+ * a squash-and-stretch pop when the mood changes, irregular blinks, idle glances/hops/
+ * waves, and a moving mouth while it talks. Reduced-motion users get a still pose.
+ */
 export function Monster({
   mood = 'idle',
   size = 108,
   active = true,
   replay = 0,
+  talking = false,
+  cheer = 0,
 }: {
   mood?: MonsterMood;
   size?: number;
   active?: boolean;
   replay?: number;
+  /** Mouth moves and eyes turn toward the message while the guide is "speaking". */
+  talking?: boolean;
+  /** Increment to float a little heart up (petting, finishing a step). */
+  cheer?: number;
 }) {
-  const breath = useRef(new Animated.Value(0)).current;
-  const motion = useRef(new Animated.Value(0)).current;
+  const heart = useRef(new Animated.Value(0)).current;
+  const cycle = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(1)).current;
   const blink = useRef(new Animated.Value(1)).current;
+  const look = useRef(new Animated.Value(0)).current;
+  const hop = useRef(new Animated.Value(0)).current;
+  const wave = useRef(new Animated.Value(0)).current;
+  const tip = useRef(new Animated.Value(0)).current;
+  const talk = useRef(new Animated.Value(0)).current;
   const [reducedMotion, setReducedMotion] = useState(true);
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
+  const moving = active && !reducedMotion && foreground;
+
   useEffect(() => {
     let alive = true;
     void AccessibilityInfo.isReduceMotionEnabled()
@@ -52,70 +98,166 @@ export function Monster({
       visibility.remove();
     };
   }, []);
+
+  // The mood's keyframed loop.
   useEffect(() => {
-    breath.setValue(0);
-    motion.setValue(0);
-    blink.setValue(1);
-    if (!active || reducedMotion || !foreground) return;
-    const timing = (value: Animated.Value, toValue: number, duration: number) =>
-      Animated.timing(value, {
-        toValue,
-        duration,
-        useNativeDriver: driver,
-        isInteraction: false,
-        easing: Easing.inOut(Easing.sin),
-      });
-    const duration = {
-      idle: 1800,
-      listening: 800,
-      thinking: 550,
-      scanning: 1200,
-      cooking: 650,
-      happy: 340,
-      puzzled: 1000,
-    }[mood];
-    const breathing = Animated.loop(
-      Animated.sequence([timing(breath, 1, 1600), timing(breath, 0, 1600)]),
-    );
-    const action = Animated.loop(
-      Animated.sequence([timing(motion, 1, duration), timing(motion, 0, duration)]),
-    );
-    const blinking = Animated.loop(
-      Animated.sequence([
-        Animated.delay(3300),
-        timing(blink, 0.07, 85),
-        timing(blink, 1, 130),
-        Animated.delay(1500),
-      ]),
-    );
-    breathing.start();
-    action.start();
-    blinking.start();
+    cycle.setValue(0);
+    if (!moving) return;
+    const loop = Animated.loop(timing(cycle, 1, moodDurations[mood], Easing.linear));
+    loop.start();
     return () => {
-      breathing.stop();
-      action.stop();
-      blinking.stop();
-      breath.setValue(0);
-      motion.setValue(0);
+      loop.stop();
+      cycle.setValue(0);
+    };
+  }, [mood, moving, cycle]);
+
+  // A squash-and-stretch pop whenever the mood changes or the card is tapped.
+  useEffect(() => {
+    if (!moving) {
+      pop.setValue(1);
+      return;
+    }
+    pop.setValue(0);
+    const animation = timing(pop, 1, 480, Easing.linear);
+    animation.start();
+    return () => animation.stop();
+  }, [mood, replay, moving, pop]);
+
+  // A little heart floats up each time `cheer` goes up.
+  useEffect(() => {
+    heart.setValue(0);
+    if (!cheer || !moving) return;
+    const animation = timing(heart, 1, 1100, Easing.out(Easing.quad));
+    animation.start();
+    return () => animation.stop();
+    // Deliberately not keyed on `moving`: a motion-setting change must not replay the heart.
+  }, [cheer, heart]);
+
+  // Irregular blinks with an occasional double blink.
+  useEffect(() => {
+    blink.setValue(1);
+    if (!moving) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let animation: Animated.CompositeAnimation | null = null;
+    const close = () => [timing(blink, 0.07, 70), timing(blink, 1, 120)];
+    const schedule = () => {
+      const { delay, double } = nextBlink(Math.random);
+      timer = setTimeout(() => {
+        animation = Animated.sequence(
+          double ? [...close(), Animated.delay(90), ...close()] : close(),
+        );
+        animation.start(schedule);
+      }, delay);
+    };
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      animation?.stop();
       blink.setValue(1);
     };
-  }, [mood, active, reducedMotion, foreground, replay, breath, motion, blink]);
-  const tween = (a: number, b: number) =>
-    motion.interpolate({ inputRange: [0, 1], outputRange: [a, b] });
-  const rotate = (a: number, b: number) =>
-    motion.interpolate({ inputRange: [0, 1], outputRange: [`${a}deg`, `${b}deg`] });
-  const happy = mood === 'happy',
-    puzzled = mood === 'puzzled';
-  const handRotation =
-    mood === 'idle'
-      ? '0deg'
-      : mood === 'listening'
-        ? rotate(-20, -43)
-        : happy
-          ? rotate(-30, 25)
-          : mood === 'thinking'
-            ? rotate(-8, 8)
-            : rotate(-4, 10);
+  }, [moving, blink]);
+
+  // While idle, random small beats so the character never loops visibly.
+  const idle = mood === 'idle' && !talking;
+  useEffect(() => {
+    if (!moving || !idle) return;
+    let timer: ReturnType<typeof setTimeout>;
+    let animation: Animated.CompositeAnimation | null = null;
+    const schedule = () => {
+      const { beat, delay } = nextIdleBeat(Math.random);
+      timer = setTimeout(() => {
+        if (beat === 'look')
+          animation = Animated.sequence([
+            timing(look, -1, 260),
+            Animated.delay(650),
+            timing(look, 1, 320),
+            Animated.delay(500),
+            timing(look, 0, 260),
+          ]);
+        else {
+          const value = beat === 'hop' ? hop : beat === 'wave' ? wave : tip;
+          value.setValue(0);
+          animation = timing(value, 1, beat === 'wave' ? 1100 : 620, Easing.linear);
+        }
+        animation.start(schedule);
+      }, delay);
+    };
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      animation?.stop();
+      for (const value of [look, hop, wave, tip]) value.setValue(0);
+    };
+  }, [moving, idle, look, hop, wave, tip]);
+
+  // Talking: the mouth flaps irregularly and the eyes turn toward the message.
+  useEffect(() => {
+    talk.setValue(0);
+    if (!moving || !talking) return;
+    const gaze = timing(look, 0.8, 220);
+    gaze.start();
+    const mouth = Animated.loop(
+      Animated.sequence([
+        timing(talk, 1, 110),
+        timing(talk, 0.3, 90),
+        timing(talk, 0.85, 120),
+        timing(talk, 0, 140),
+        Animated.delay(60),
+      ]),
+    );
+    mouth.start();
+    return () => {
+      mouth.stop();
+      gaze.stop();
+      talk.setValue(0);
+      timing(look, 0, 200).start();
+    };
+  }, [moving, talking, talk, look]);
+
+  const poses = useMemo(() => samplePhases.map((t) => moodPose(mood, t)), [mood]);
+  // With motion off, hold the mood's first pose so props and expressions still read.
+  const at = (pick: (pose: Pose) => number) =>
+    moving
+      ? cycle.interpolate({ inputRange: samplePhases, outputRange: poses.map(pick) })
+      : pick(poses[0]!);
+  const deg = (pick: (pose: Pose) => number) =>
+    moving
+      ? cycle.interpolate({
+          inputRange: samplePhases,
+          outputRange: poses.map((pose) => `${pick(pose)}deg`),
+        })
+      : `${pick(poses[0]!)}deg`;
+  const sampled = (fn: (t: number) => number) =>
+    moving
+      ? cycle.interpolate({ inputRange: samplePhases, outputRange: samplePhases.map(fn) })
+      : fn(0);
+  const keyframes = (value: Animated.Value, input: number[], output: number[]) =>
+    value.interpolate({ inputRange: input, outputRange: output });
+  const steps = [0, 0.25, 0.5, 0.75, 1];
+
+  const popY = keyframes(pop, samplePhases, samplePhases.map(popScale));
+  const popX = keyframes(
+    pop,
+    samplePhases,
+    samplePhases.map((t) => 2 - popScale(t)),
+  );
+  const popLift = keyframes(
+    pop,
+    samplePhases,
+    samplePhases.map((t) => (1 - popScale(t)) * FEET),
+  );
+  const hopY = keyframes(hop, [0, 0.18, 0.5, 0.8, 1], [0, 2, -9, 0.5, 0]);
+  const pupilX = moving
+    ? Animated.add(
+        cycle.interpolate({ inputRange: samplePhases, outputRange: poses.map((p) => p.pupilX) }),
+        Animated.multiply(look, 2.4),
+      )
+    : poses[0]!.pupilX;
+  const happy = mood === 'happy';
+  const puzzled = mood === 'puzzled';
+  // Cheeks glow brighter when it is happy or talking to you.
+  const blush = happy || talking ? 0.75 : puzzled ? 0.3 : 0.5;
+
   return (
     <View
       testID={`monster-${mood}`}
@@ -138,159 +280,283 @@ export function Monster({
           style={[
             s.shadow,
             {
-              opacity: breath.interpolate({ inputRange: [0, 1], outputRange: [0.13, 0.09] }),
-              transform: [
-                { scaleX: breath.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) },
-              ],
+              opacity: at((p) => 0.13 + p.bodyY * 0.004),
+              transform: [{ scaleX: at((p) => 1 + p.bodyY * 0.012) }],
             },
           ]}
         />
+        {/* One-shot beats: mood-change pop and idle hop, squashing around the feet. */}
         <Animated.View
           style={[
             s.rig,
             {
               transform: [
-                {
-                  translateY: happy
-                    ? tween(-2, -10)
-                    : breath.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }),
-                },
-                { rotate: mood === 'idle' ? '0deg' : puzzled ? rotate(-4, 4) : rotate(-0.7, 0.7) },
+                { translateY: Animated.add(popLift, hopY) },
+                { scaleX: popX },
+                { scaleY: popY },
               ],
             },
           ]}
         >
-          <Image source={body} style={s.full} />
-          <Animated.View style={[s.hat, { transform: [{ rotate: rotate(-2, 2) }] }]}>
-            <Image source={chef} style={[s.full, { left: -52 }]} />
-          </Animated.View>
-          {[64, 114].map((left, index) => (
+          <Animated.View
+            style={[
+              s.rig,
+              {
+                transform: [
+                  { translateY: at((p) => p.bodyY + (1 - p.scaleY) * FEET) },
+                  { rotate: deg((p) => p.bodyRot) },
+                  { scaleX: at((p) => p.scaleX) },
+                  { scaleY: at((p) => p.scaleY) },
+                ],
+              },
+            ]}
+          >
+            <Image source={body} style={s.full} />
             <Animated.View
-              key={left}
               style={[
-                s.eye,
-                { left, transform: [{ scaleY: blink }, { rotate: `${index ? -9 : 9}deg` }] },
-              ]}
-            >
-              <Animated.View
-                style={[
-                  s.pupil,
-                  {
-                    transform: [
-                      {
-                        translateX:
-                          mood === 'thinking' || mood === 'scanning'
-                            ? tween(-2, 2)
-                            : tween(-0.4, 0.7),
-                      },
-                      { translateY: mood === 'cooking' ? 2 : 0 },
-                    ],
-                  },
-                ]}
-              >
-                <View style={s.glint} />
-                <View style={s.glintSmall} />
-              </Animated.View>
-            </Animated.View>
-          ))}
-          <View style={[s.mouth, happy && s.happyMouth, puzzled && s.puzzledMouth]} />
-          {[32, 132].map((left, index) => (
-            <Animated.View
-              key={left}
-              style={[
-                s.hand,
+                s.hat,
                 {
-                  left,
                   transform: [
+                    { rotate: deg((p) => p.hatRot) },
                     {
-                      translateY: happy
-                        ? tween(-6, -15)
-                        : mood === 'thinking'
-                          ? tween(index ? 3 : 0, index ? 0 : 3)
-                          : mood === 'listening' && index === 0
-                            ? -9
-                            : 0,
+                      rotate: tip.interpolate({
+                        inputRange: steps,
+                        outputRange: ['0deg', '-9deg', '6deg', '-2deg', '0deg'],
+                      }),
                     },
-                    { rotate: index && mood === 'cooking' ? rotate(-25, 20) : handRotation },
                   ],
                 },
               ]}
             >
-              <Image source={chef} style={[s.full, { left: -left, top: -116 }]} />
+              <Image source={chef} style={[s.full, { left: -52 }]} />
             </Animated.View>
-          ))}
-          {mood === 'thinking' && (
-            <View style={s.laptop}>
-              {[0, 1, 2].map((index) => (
-                <Animated.View
-                  key={index}
-                  style={{
-                    height: 3,
-                    width: index === 1 ? 36 : 55,
-                    borderRadius: 2,
-                    backgroundColor: '#5A926C',
-                    opacity: tween(0.35, 1),
-                  }}
-                />
-              ))}
-              <View style={s.laptopBase} />
-            </View>
-          )}
-          {mood === 'scanning' && (
-            <Animated.View
-              style={[
-                s.lens,
-                { transform: [{ translateX: tween(2, -8) }, { translateY: tween(-5, 8) }] },
-              ]}
-            >
-              <View style={s.lensHandle} />
-            </Animated.View>
-          )}
-          {mood === 'cooking' && (
-            <>
+            {[64, 114].map((left, index) => (
               <Animated.View
+                key={left}
                 style={[
-                  s.spoon,
-                  { transform: [{ rotate: rotate(-25, 15) }, { translateX: tween(-4, 5) }] },
+                  s.eye,
+                  { left, transform: [{ scaleY: blink }, { rotate: `${index ? -9 : 9}deg` }] },
                 ]}
               >
-                <View style={s.spoonHead} />
-              </Animated.View>
-              <View style={s.pot}>
-                <View style={s.potLeft} />
-                <View style={s.potRight} />
-              </View>
-              {[67, 88, 109].map((left, index) => (
                 <Animated.View
-                  key={left}
                   style={[
-                    s.steam,
+                    s.pupil,
+                    { transform: [{ translateX: pupilX }, { translateY: at((p) => p.pupilY) }] },
+                  ]}
+                >
+                  <View style={s.glint} />
+                  <View style={s.glintSmall} />
+                </Animated.View>
+              </Animated.View>
+            ))}
+            {[50, 128].map((left) => (
+              <View key={left} style={[s.cheek, { left, opacity: blush }]} />
+            ))}
+            {talking && moving ? (
+              <Animated.View
+                style={[
+                  s.talkMouth,
+                  { transform: [{ scaleY: keyframes(talk, [0, 1], [0.3, 1]) }] },
+                ]}
+              />
+            ) : (
+              <View style={[s.mouth, happy && s.happyMouth, puzzled && s.puzzledMouth]} />
+            )}
+            {[32, 132].map((left, index) => (
+              <Animated.View
+                key={left}
+                style={[
+                  s.hand,
+                  {
+                    left,
+                    transform: [
+                      { translateX: at((p) => p.hands[index]!.x) },
+                      { translateY: at((p) => p.hands[index]!.y) },
+                      { rotate: deg((p) => p.hands[index]!.rot) },
+                      ...(index === 0
+                        ? [
+                            {
+                              translateY: wave.interpolate({
+                                inputRange: [0, 0.15, 0.85, 1],
+                                outputRange: [0, -12, -12, 0],
+                              }),
+                            },
+                            {
+                              rotate: wave.interpolate({
+                                inputRange: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.85, 1],
+                                outputRange: [
+                                  '0deg',
+                                  '-30deg',
+                                  '5deg',
+                                  '-30deg',
+                                  '5deg',
+                                  '-30deg',
+                                  '-20deg',
+                                  '0deg',
+                                ],
+                              }),
+                            },
+                          ]
+                        : []),
+                    ],
+                  },
+                ]}
+              >
+                <Image source={chef} style={[s.full, { left: -left, top: -116 }]} />
+              </Animated.View>
+            ))}
+            {mood === 'thinking' && (
+              <>
+                <View style={s.laptop}>
+                  {[0, 1, 2].map((index) => (
+                    <Animated.View
+                      key={index}
+                      style={{
+                        height: 3,
+                        width: index === 1 ? 36 : 55,
+                        borderRadius: 2,
+                        backgroundColor: '#5A926C',
+                        opacity: sampled((t) => thoughtDot(t, index).opacity),
+                      }}
+                    />
+                  ))}
+                  <View style={s.laptopBase} />
+                </View>
+                {[0, 1, 2].map((index) => (
+                  <Animated.View
+                    key={index}
+                    style={[
+                      s.dot,
+                      {
+                        left: 150 + index * 11,
+                        top: 34 - index * 9,
+                        width: 7 + index * 2,
+                        height: 7 + index * 2,
+                        opacity: sampled((t) => thoughtDot(t, index).opacity),
+                        transform: [{ translateY: sampled((t) => thoughtDot(t, index).y) }],
+                      },
+                    ]}
+                  />
+                ))}
+              </>
+            )}
+            {mood === 'scanning' && (
+              <Animated.View
+                style={[
+                  s.lens,
+                  {
+                    transform: [
+                      { translateX: at((p) => p.propX) },
+                      { translateY: at((p) => p.propY) },
+                    ],
+                  },
+                ]}
+              >
+                <View style={s.lensHandle} />
+              </Animated.View>
+            )}
+            {mood === 'cooking' && (
+              <>
+                <Animated.View
+                  style={[
+                    s.spoon,
                     {
-                      left,
-                      opacity: tween(index === 1 ? 0.8 : 0.15, index === 1 ? 0.15 : 0.8),
-                      transform: [{ translateY: tween(0, -12) }],
+                      transform: [
+                        { translateX: at((p) => p.propX) },
+                        { translateY: at((p) => p.propY) },
+                        { rotate: deg((p) => p.propRot) },
+                      ],
                     },
                   ]}
-                />
-              ))}
-            </>
-          )}
-          {happy && (
-            <Animated.View
-              style={[
-                s.sparkles,
-                { opacity: tween(0.35, 1), transform: [{ scale: tween(0.85, 1.15) }] },
-              ]}
-            >
-              <Ionicons name="sparkles" size={28} color="#DCA45D" />
-            </Animated.View>
-          )}
-          {puzzled && (
-            <View style={s.question}>
-              <Ionicons name="help" size={25} color="#507E60" />
-            </View>
-          )}
+                >
+                  <View style={s.spoonHead} />
+                </Animated.View>
+                <View style={s.pot}>
+                  <View style={s.potLeft} />
+                  <View style={s.potRight} />
+                </View>
+                {[70, 92, 112].map((left, index) => (
+                  <Animated.View
+                    key={left}
+                    style={[
+                      s.steam,
+                      {
+                        left,
+                        opacity: sampled((t) => steamWisp(t, index).opacity),
+                        transform: [
+                          { translateX: sampled((t) => steamWisp(t, index).x) },
+                          { translateY: sampled((t) => steamWisp(t, index).y) },
+                        ],
+                      },
+                    ]}
+                  />
+                ))}
+              </>
+            )}
+            {happy && (
+              <Animated.View
+                style={[
+                  s.sparkles,
+                  {
+                    opacity: at((p) => 0.35 + 0.65 * p.accent),
+                    transform: [
+                      { scale: at((p) => 0.8 + 0.45 * p.accent) },
+                      { rotate: deg((p) => -12 + 24 * p.accent) },
+                    ],
+                  },
+                ]}
+              >
+                <Ionicons name="sparkles" size={28} color="#DCA45D" />
+              </Animated.View>
+            )}
+            {puzzled && (
+              <Animated.View
+                style={[
+                  s.question,
+                  {
+                    opacity: at((p) => 0.55 + 0.45 * p.accent),
+                    transform: [
+                      { translateY: at((p) => -5 * p.accent) },
+                      { rotate: deg((p) => 10 * p.accent - 5) },
+                    ],
+                  },
+                ]}
+              >
+                <Ionicons name="help" size={25} color="#507E60" />
+              </Animated.View>
+            )}
+          </Animated.View>
         </Animated.View>
+        {cheer > 0 && (
+          <Animated.View
+            style={[
+              s.heart,
+              {
+                opacity: heart.interpolate({
+                  inputRange: [0, 0.15, 0.7, 1],
+                  outputRange: [0, 1, 1, 0],
+                }),
+                transform: [
+                  { translateY: heart.interpolate({ inputRange: [0, 1], outputRange: [0, -46] }) },
+                  {
+                    translateX: heart.interpolate({
+                      inputRange: [0, 0.35, 0.7, 1],
+                      outputRange: [0, 6, -4, 3],
+                    }),
+                  },
+                  {
+                    scale: heart.interpolate({
+                      inputRange: [0, 0.2, 0.35, 1],
+                      outputRange: [0.4, 1.25, 1, 0.9],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            <Ionicons name="heart" size={30} color="#F07A93" />
+          </Animated.View>
+        )}
       </View>
     </View>
   );
@@ -328,22 +594,31 @@ const s = StyleSheet.create({
   },
   glint: {
     position: 'absolute',
-    left: 4,
+    left: 3,
     top: 3,
-    width: 6,
-    height: 6,
+    width: 8,
+    height: 8,
     borderRadius: 5,
     backgroundColor: 'white',
   },
   glintSmall: {
     position: 'absolute',
     right: 3,
-    top: 10,
-    width: 2,
-    height: 2,
+    top: 12,
+    width: 4,
+    height: 4,
     borderRadius: 2,
     backgroundColor: 'white',
   },
+  cheek: {
+    position: 'absolute',
+    top: 104,
+    width: 20,
+    height: 10,
+    borderRadius: 10,
+    backgroundColor: '#F49AAE',
+  },
+  heart: { position: 'absolute', left: 140, top: 18 },
   mouth: {
     position: 'absolute',
     left: 90,
@@ -364,6 +639,17 @@ const s = StyleSheet.create({
     borderRadius: 6,
     borderTopWidth: 2,
     backgroundColor: 'transparent',
+  },
+  talkMouth: {
+    position: 'absolute',
+    left: 92,
+    top: 98,
+    width: 16,
+    height: 12,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#8E4454',
+    backgroundColor: '#914756',
   },
   hand: {
     position: 'absolute',
@@ -395,6 +681,7 @@ const s = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#61876E',
   },
+  dot: { position: 'absolute', borderRadius: 8, backgroundColor: '#7CAF8C' },
   lens: {
     position: 'absolute',
     left: 142,

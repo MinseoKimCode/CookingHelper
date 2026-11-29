@@ -1,5 +1,13 @@
 import { Reviews, Report, Finish } from '../components/RecipeFeedback';
 import { CookingAwake, useCookingTimer } from '../hooks/useCookingTimer';
+import { useStepVoice } from '../hooks/useStepVoice';
+import { stepSpeech, timerDoneSpeech } from '../voice';
+import { Monster } from '../components/Monster';
+import { SpeechBubble, useTalking } from '../components/MonsterHelper';
+import { NutritionCard } from '../components/NutritionCard';
+import { subjectParticle } from '../nutrition';
+import { RelatedRecipes } from '../components/RelatedRecipes';
+import { cookingStepMood } from '../monsterMotion';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -8,7 +16,6 @@ import { useApp } from '../state/AppProvider';
 import { api, assetUrl } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { Consumption, Rescue } from '../components/CookingTools';
-import { TutorialTarget } from '../components/TutorialTarget';
 import {
   compactCount,
   convertUnit,
@@ -74,7 +81,7 @@ function IngredientRow({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${item.name} 대체 재료 보기`}
-            accessibilityState={{ expanded: showSwap }}
+            aria-expanded={showSwap}
             onPress={() => setShowSwap((v) => !v)}
             hitSlop={6}
           >
@@ -138,9 +145,12 @@ const jumps: { value: SectionKey; label: string }[] = [
 export function RecipeDetail({
   recipe: original,
   onClose,
+  onOpenRecipe,
 }: {
   recipe: Recipe;
   onClose: () => void;
+  /** Opens another recipe in place, e.g. from "other dishes with this ingredient". */
+  onOpenRecipe?: (recipe: Recipe) => void;
 }) {
   const app = useApp();
   const [servings, setServings] = useState(original.servings);
@@ -173,12 +183,25 @@ export function RecipeDetail({
   const [phase, setPhase] = useState<'cooking' | 'consume' | 'log'>('cooking');
   const [instructions, setInstructions] = useState<Record<number, string>>({});
   const current = recipe.steps[step];
+  const voice = useStepVoice(
+    current ? stepSpeech(current, step, recipe.steps.length, instructions[step]) : '',
+    cooking && phase === 'cooking',
+    app.ttsEnabled,
+  );
+  // Without voice, the monster still "says" each new step for a moment.
+  const stepTalking = useTalking(
+    cooking && current ? `${step}:${current.title}:${instructions[step] || ''}` : '',
+    2600,
+  );
   const { remaining, running, alertStatus, toggleTimer, stopTimer } = useCookingTimer({
     minutes: current?.minutes || 0,
     step,
     active: cooking && phase === 'cooking',
     title: recipe.name + ' / ' + (current?.title || ''),
-    notify: app.setNotice,
+    notify: (message) => {
+      app.setNotice(message);
+      voice.announce(timerDoneSpeech);
+    },
   });
   const [explanation, setExplanation] = useState(recipe.reason);
   const [explaining, setExplaining] = useState(false);
@@ -275,7 +298,7 @@ export function RecipeDetail({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={saved ? '저장 취소' : '저장'}
-        accessibilityState={{ selected: saved }}
+        aria-selected={saved}
         onPress={() => app.toggleSaved(original)}
         hitSlop={8}
         style={{
@@ -283,7 +306,7 @@ export function RecipeDetail({
           height: 44,
           borderRadius: 22,
           borderWidth: 2,
-          borderColor: app.tutorial?.id === 'save' ? colors.green : 'transparent',
+          borderColor: 'transparent',
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: saved ? colors.light : colors.fill,
@@ -305,7 +328,6 @@ export function RecipeDetail({
           recipe={recipe}
           onDone={(rating, memo) => {
             app.addLog(recipe, rating, memo, servings);
-            app.tutorialEvent('cookingCompleted');
             app.reactGuide({
               mood: 'happy',
               title: '한 끼 완성!',
@@ -354,6 +376,21 @@ export function RecipeDetail({
         }
       >
         <CookingAwake />
+        <View style={ui.row}>
+          <Button
+            small
+            secondary={!voice.enabled}
+            icon={voice.enabled ? 'volume-high' : 'volume-mute'}
+            onPress={voice.toggle}
+          >
+            {voice.enabled ? '음성 안내 켜짐' : '음성 안내 켜기'}
+          </Button>
+          {voice.enabled && (
+            <Button small ghost icon="refresh" onPress={voice.repeat}>
+              다시 듣기
+            </Button>
+          )}
+        </View>
         <View style={{ height: 4, backgroundColor: colors.line, borderRadius: 4 }}>
           <View
             style={{
@@ -369,14 +406,39 @@ export function RecipeDetail({
             STEP {step + 1}
             {current.passive ? '  ·  ☕ 자리를 비워도 돼요' : ''}
           </Text>
-          <Text accessibilityRole="header" style={ui.title}>
-            {current.title}
-          </Text>
-          <Text style={[ui.text, { fontSize: 19, lineHeight: 30 }]}>
-            {instructions[step] || current.text}
-          </Text>
-          <Text style={ui.muted}>
-            약 {current.minutes}분 · {current.heat}
+          {/* The monster explains the step itself, through a speech bubble. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Monster
+              size={100}
+              replay={step}
+              cheer={step}
+              talking={voice.enabled ? voice.speaking : stepTalking}
+              mood={cookingStepMood({
+                minutes: current.minutes,
+                remaining,
+                running,
+                speaking: voice.enabled ? voice.speaking : stepTalking,
+              })}
+            />
+            <View style={{ flex: 1 }}>
+              <SpeechBubble title={current.title} tone="tint">
+                <Text style={[ui.text, { fontSize: 17, lineHeight: 27 }]}>
+                  {instructions[step] || current.text}
+                </Text>
+                <Text style={ui.muted}>
+                  약 {current.minutes}분 · {current.heat}
+                </Text>
+              </SpeechBubble>
+            </View>
+          </View>
+          <Text style={[ui.muted, { textAlign: 'center' }]}>
+            {current.minutes > 0 && remaining === 0
+              ? '시간이 됐어요! 익었는지 같이 확인해봐요.'
+              : running
+                ? '타이머를 보면서 같이 저어볼게요.'
+                : voice.speaking
+                  ? '이번 단계를 읽어드리고 있어요.'
+                  : '준비되면 타이머를 시작해요.'}
           </Text>
         </View>
         <View style={[ui.card, { alignItems: 'center' }]}>
@@ -437,11 +499,9 @@ export function RecipeDetail({
       contentKey="detail"
       scrollTarget={scrollTarget}
       footer={
-        <TutorialTarget target="cooking">
-          <Button large icon="restaurant" onPress={startCooking}>
-            요리 시작하기
-          </Button>
-        </TutorialTarget>
+        <Button large icon="restaurant" onPress={startCooking}>
+          요리 시작하기
+        </Button>
       }
     >
       {recipe.photo && (
@@ -452,6 +512,8 @@ export function RecipeDetail({
             style={{
               width: '100%',
               aspectRatio: 16 / 10,
+              // Phones keep 16:10; wider windows stop growing instead of filling half the screen.
+              maxHeight: 240,
               borderRadius: 20,
               backgroundColor: colors.fill,
             }}
@@ -550,7 +612,16 @@ export function RecipeDetail({
             </Pressable>
           </View>
         )}
+        {recipe.costTop && (
+          <Text style={ui.muted}>
+            {`재료비의 ${recipe.costTop.share}%는 ${recipe.costTop.name}${subjectParticle(recipe.costTop.name)} 차지해요. 집에 있다면 그만큼 아낄 수 있어요.`}
+          </Text>
+        )}
       </View>
+
+      {original.nutrition && (
+        <NutritionCard nutrition={original.nutrition} calories={original.calories} />
+      )}
 
       {recipe.video && (
         <Section
@@ -765,6 +836,8 @@ export function RecipeDetail({
         </Section>
       )}
 
+      {onOpenRecipe && <RelatedRecipes recipe={original} onOpen={onOpenRecipe} />}
+
       <Section title="후기" onLayout={mark('reviews')}>
         <Reviews recipe={recipe} />
       </Section>
@@ -775,7 +848,7 @@ export function RecipeDetail({
             <Pressable
               key={row.q}
               accessibilityRole="button"
-              accessibilityState={{ expanded: faqOpen === index }}
+              aria-expanded={faqOpen === index}
               onPress={() => setFaqOpen(faqOpen === index ? null : index)}
               style={{ paddingVertical: 14, gap: 8 }}
             >

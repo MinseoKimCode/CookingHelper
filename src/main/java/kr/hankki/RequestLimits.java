@@ -17,7 +17,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class RequestLimits extends OncePerRequestFilter {
 
     private static final Set<String> AI = Set.of(
-        // Paid OpenAI routes only. /api/recognize runs local YOLO and is not limited here.
+        // Paid OpenAI routes only. /api/recognize runs local YOLO and is charged
+        // through chargeAi() only when it falls back to OpenAI.
         "/api/recommend",
         "/api/video/recipe",
         "/api/video/analyze",
@@ -33,17 +34,25 @@ class RequestLimits extends OncePerRequestFilter {
     private final int youtubePerIp;
     private final int youtubeTotal;
     private final int writePerMinute;
+    private final int ttsPerIp;
 
     RequestLimits(
         @Value("${AI_REQUESTS_PER_HOUR:12}") int perIp,
         @Value("${AI_TOTAL_REQUESTS_PER_DAY:100}") int total,
         @Value("${YOUTUBE_REQUESTS_PER_HOUR:20}") int youtubePerIp,
         @Value("${YOUTUBE_TOTAL_REQUESTS_PER_DAY:60}") int youtubeTotal,
-        @Value("${WRITE_REQUESTS_PER_MINUTE:60}") int writePerMinute
+        @Value("${WRITE_REQUESTS_PER_MINUTE:60}") int writePerMinute,
+        @Value("${TTS_REQUESTS_PER_HOUR:300}") int ttsPerIp
     ) {
         if (
-            perIp < 1 || total < 1 || youtubePerIp < 1 || youtubeTotal < 1 || writePerMinute < 1
+            perIp < 1 ||
+            total < 1 ||
+            youtubePerIp < 1 ||
+            youtubeTotal < 1 ||
+            writePerMinute < 1 ||
+            ttsPerIp < 1
         ) throw new IllegalArgumentException("Request limits must be positive");
+        this.ttsPerIp = ttsPerIp;
         this.perIp = perIp;
         this.total = total;
         this.youtubePerIp = youtubePerIp;
@@ -66,6 +75,17 @@ class RequestLimits extends OncePerRequestFilter {
             old == null ? new Bucket(now + duration, 1) : new Bucket(old.until(), old.count() + 1)
         );
         return 0;
+    }
+
+    /**
+     * Charges the paid AI quota from inside a request whose route is not itself
+     * an AI route, such as the OpenAI fallback of photo recognition.
+     * Returns 0 when allowed, otherwise the seconds until the quota frees up.
+     */
+    long chargeAi(String ip) {
+        long retry = limit("ai:" + ip, perIp, 3600000);
+        if (retry == 0) retry = limit("ai:global", total, 86400000);
+        return retry;
     }
 
     @Override
@@ -91,18 +111,25 @@ class RequestLimits extends OncePerRequestFilter {
             return;
         }
         boolean youtube = "GET".equals(request.getMethod()) && path.startsWith("/api/youtube/");
-        if ((!"POST".equals(request.getMethod()) && !youtube) || !path.startsWith("/api/")) {
+        // Voice clips are cached; this per-IP cap only stops runaway use of edge-tts.
+        boolean tts = "GET".equals(request.getMethod()) && path.equals("/api/tts");
+        if (
+            (!"POST".equals(request.getMethod()) && !youtube && !tts) || !path.startsWith("/api/")
+        ) {
             chain.doFilter(request, response);
             return;
         }
         String ip = request.getRemoteAddr();
-        long retry = youtube
-            ? limit("youtube:" + ip, youtubePerIp, 3600000)
-            : limit("write:" + ip, writePerMinute, 60000);
-        if (retry == 0 && youtube) retry = limit("youtube:global", youtubeTotal, 86400000);
+        long retry = tts
+            ? limit("tts:" + ip, ttsPerIp, 3600000)
+            : youtube
+              ? limit("youtube:" + ip, youtubePerIp, 3600000)
+              : limit("write:" + ip, writePerMinute, 60000);
+        if (tts) {
+            // No further buckets apply to voice.
+        } else if (retry == 0 && youtube) retry = limit("youtube:global", youtubeTotal, 86400000);
         else if (retry == 0 && AI.contains(path)) {
-            retry = limit("ai:" + ip, perIp, 3600000);
-            if (retry == 0) retry = limit("ai:global", total, 86400000);
+            retry = chargeAi(ip);
         } else if (retry == 0 && path.matches("/api/recipes/[^/]+/view")) {
             retry = limit("view:" + ip + ":" + path, 1, 1800000);
         } else if (

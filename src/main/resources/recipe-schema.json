@@ -18,6 +18,27 @@
           "level": { "type": "integer", "minimum": 0, "maximum": 2 },
           "calories": { "type": "integer", "minimum": 30, "maximum": 3000 },
           "cost": { "type": "integer", "minimum": 300, "maximum": 100000 },
+          "nutrition": {
+            "type": "object",
+            "properties": {
+              "carbs": { "type": "number", "minimum": 0, "maximum": 400 },
+              "protein": { "type": "number", "minimum": 0, "maximum": 300 },
+              "fat": { "type": "number", "minimum": 0, "maximum": 300 },
+              "sodium": { "type": "integer", "minimum": 0, "maximum": 10000 },
+              "sodiumSource": { "type": "string", "maxLength": 40 }
+            },
+            "required": ["carbs", "protein", "fat", "sodium", "sodiumSource"],
+            "additionalProperties": false
+          },
+          "costTop": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "maxLength": 40 },
+              "share": { "type": "integer", "minimum": 0, "maximum": 100 }
+            },
+            "required": ["name", "share"],
+            "additionalProperties": false
+          },
           "diet": {
             "type": "array", "maxItems": 5,
             "items": { "type": "string", "enum": ["채식", "비건", "저칼로리", "고단백", "글루텐프리"] }
@@ -77,7 +98,7 @@
             "enum": ["korean", "chinese", "japanese", "western", "asian", "snack", "fusion", "dessert", "other"]
           }
         },
-        "required": ["name", "subtitle", "category", "reason", "pair", "time", "prepTime", "restTime", "level", "calories", "cost", "diet", "allergens", "tools", "tips", "storage", "ingredients", "steps", "cuisine"],
+        "required": ["name", "subtitle", "category", "reason", "pair", "time", "prepTime", "restTime", "level", "calories", "cost", "nutrition", "costTop", "diet", "allergens", "tools", "tips", "storage", "ingredients", "steps", "cuisine"],
         "additionalProperties": false
       }
     }

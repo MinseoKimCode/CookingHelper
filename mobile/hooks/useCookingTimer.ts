@@ -75,6 +75,9 @@ export function useCookingTimer({
             name: '조리 타이머',
             importance: notifications.AndroidImportance.HIGH,
             sound: 'default',
+            vibrationPattern: [0, 400, 200, 400],
+            // Show the timer text on the lock screen: the phone is often locked while food cooks.
+            lockscreenVisibility: notifications.AndroidNotificationVisibility.PUBLIC,
           });
         let permission = await notifications.getPermissionsAsync();
         if (cancelled()) return;
