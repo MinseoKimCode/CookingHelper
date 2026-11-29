@@ -50,6 +50,15 @@ function Main() {
   const [search, setSearch] = useState('');
   const [submitted, setSubmitted] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [homeVisit, setHomeVisit] = useState(0);
+  function goHome() {
+    setRecipe(null);
+    setSearch('');
+    setSubmitted('');
+    setSearchOpen(false);
+    setHomeVisit((visit) => visit + 1);
+    app.setTab('recipes');
+  }
   const grid = wide && width >= 960;
   const openShopping = (app.settings.shopping || []).filter((item) => !item.checked).length;
   // The bottom tab bar paints the home-indicator area itself (white, like a native tab bar)
@@ -133,7 +142,15 @@ function Main() {
         >
           <StatusBar style="dark" />
           <View style={s.header}>
-            <BrandLogo />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="한끼 홈으로 이동"
+              onPress={goHome}
+              hitSlop={8}
+              style={{ minHeight: 44, justifyContent: 'center' }}
+            >
+              <BrandLogo />
+            </Pressable>
             {grid && navigation}
             {grid && (
               <TextInput
@@ -277,7 +294,12 @@ function Main() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 {app.tab === 'pantry' && <PantryScreen />}
                 {app.tab === 'recipes' && (
-                  <RecipesScreen initialQuery={submitted} wide={grid} onOpen={setRecipe} />
+                  <RecipesScreen
+                    key={homeVisit}
+                    initialQuery={submitted}
+                    wide={grid}
+                    onOpen={setRecipe}
+                  />
                 )}
                 {app.tab === 'saved' && <RecipesScreen wide={grid} savedOnly onOpen={setRecipe} />}
                 {app.tab === 'kitchen' && <KitchenScreen />}
