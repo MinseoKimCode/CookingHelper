@@ -24,6 +24,9 @@ RUN ./gradlew --no-daemon bootJar \
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=api /app/app.jar app.jar
+# Ready-made AI photos for the 24 starter recipes. Copied into the volume on start (never
+# overwriting), so a fresh or wiped /data does not pay to generate them again.
+COPY seed/recipe-photos seed/recipe-photos
 # Everything the server writes lives under /data: mount a persistent volume there,
 # or community posts, photos and survey answers vanish on every redeploy.
 ENV HOST=0.0.0.0 \
@@ -35,4 +38,4 @@ ENV HOST=0.0.0.0 \
     TTS_CACHE=/data/tts-cache \
     TTS_ENABLED=false
 EXPOSE 8080
-CMD ["sh", "-c", "mkdir -p /data && exec java -XX:MaxRAMPercentage=75 -jar app.jar"]
+CMD ["sh", "-c", "mkdir -p \"$RECIPE_PHOTO_STORAGE\" && for f in seed/recipe-photos/*; do [ -e \"$RECIPE_PHOTO_STORAGE/${f##*/}\" ] || cp \"$f\" \"$RECIPE_PHOTO_STORAGE/\"; done && exec java -XX:MaxRAMPercentage=75 -jar app.jar"]

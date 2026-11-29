@@ -87,8 +87,9 @@ class StarterRecipes implements InitializingBean {
                 }
                 recipe.putArray("seasonings");
                 recipe.putArray("swaps");
-                if (ai.enabled()) {
-                    var photo = key(name);
+                var photo = key(name);
+                // A bundled photo (seed/recipe-photos, copied in by the Docker image) shows even without a key.
+                if (ai.enabled() || photos.exists(photo)) {
                     photos.registerStarter(photo, recipe);
                     recipe.set(
                         "photo",
