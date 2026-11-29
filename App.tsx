@@ -33,8 +33,8 @@ const tabs: { value: Tab; label: string; icon: React.ComponentProps<typeof Ionic
   { value: 'recipes', label: '홈', icon: 'home-outline' },
   { value: 'pantry', label: '내 냉장고', icon: 'leaf-outline' },
   { value: 'saved', label: '저장', icon: 'bookmark-outline' },
-  { value: 'kitchen', label: '내 주방', icon: 'basket-outline' },
   { value: 'community', label: '커뮤니티', icon: 'people-outline' },
+  { value: 'kitchen', label: '마이페이지', icon: 'person-outline' },
 ];
 const modeLabels = { auto: '자동', mobile: '모바일', pc: 'PC' } as const;
 /** Width of the app in 모바일 mode on a wide screen. */

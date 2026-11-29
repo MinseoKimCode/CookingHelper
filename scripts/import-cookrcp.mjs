@@ -286,6 +286,37 @@ const CATEGORY = {
 const TOOLS = { 찌기: '찜기', 끓이기: '냄비', 볶기: '프라이팬', 굽기: '프라이팬', 튀기기: '냄비' };
 const WESTERN = /파스타|스파게티|리조또|스테이크|샐러드|샌드위치|토스트|수프|그라탕|피자/;
 
+// Techniques that take practice: deep frying, dough and fermentation, oven work, whipping,
+// shaping by hand, water baths, filleting, caramel and doing several things at once.
+const HARD = [
+  /튀기|튀겨/,
+  /반죽|발효|숙성/,
+  /오븐|예열/,
+  /머랭|휘핑|거품을 (내|올)/,
+  /빚|말아|돌돌|감싸/,
+  /중탕|템퍼/,
+  /포를 ?떠|뼈를 ?발라|내장을/,
+  /캐러멜|시럽을 ?졸/,
+  /동시에|그 사이/,
+  /체에 ?(내려|걸러)/,
+];
+
+/**
+ * 초보(0) · 중급(1) · 고급(2) from a points score: how many steps and heated steps there are,
+ * total time, ingredient count and hard techniques. Plain mixing and simmering stays 초보.
+ */
+export function difficulty(steps, ingredientCount, time) {
+  const text = steps.map((step) => step.text).join(' ');
+  let score = 0;
+  if (steps.length >= 7) score += 2;
+  else if (steps.length >= 5) score += 1;
+  if (steps.filter((step) => step.heat !== '없음').length >= 2) score += 1;
+  if (time >= 60) score += 1;
+  if (ingredientCount >= 15) score += 1;
+  score += Math.min(4, HARD.filter((pattern) => pattern.test(text)).length * 2);
+  return score >= 5 ? 2 : score >= 2 ? 1 : 0;
+}
+
 /** One COOKRCP01 row → app recipe, or null when it has no usable ingredients or steps. */
 export function convertRow(row) {
   const name = String(row.RCP_NM || '').trim();
@@ -340,7 +371,7 @@ export function convertRow(row) {
     time,
     prepTime: steps[0]?.title === '재료 손질' ? steps[0].minutes : 0,
     restTime: steps.filter((s) => s.passive).reduce((sum, s) => sum + s.minutes, 0),
-    level: steps.length <= 4 && steps.every((s) => s.technique === 'basic') ? 0 : 1,
+    level: difficulty(steps, ingredients.length, time),
     ...(kcal >= 30 && kcal <= 3000 ? { calories: Math.round(kcal) } : {}),
     ...(nutrition.carbs + nutrition.protein + nutrition.fat > 0 ? { nutrition } : {}),
     diet: [...new Set(diet)],

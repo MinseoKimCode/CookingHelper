@@ -85,7 +85,7 @@ export function resolveGuide(
     case 'kitchen':
       return {
         mood: 'idle',
-        title: '내 주방을 함께 정리해요',
+        title: '마이페이지에서 정리해요',
         message:
           '장보기 리스트와 요리 기록, 식단 설정을 여기서 관리해요. 유튜브 레시피 주소로 장볼 재료도 찾아드려요.',
       };

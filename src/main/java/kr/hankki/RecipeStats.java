@@ -75,10 +75,21 @@ class RecipeStats {
             return true;
         }
         var saved = (ObjectNode) existing.path("recipe");
+        boolean changed = false;
         if (!saved.has("photo") && recipe.has("photo")) {
             saved.set("photo", recipe.get("photo").deepCopy());
-            save(id, existing);
+            changed = true;
         }
+        // Imported data improves between releases (e.g. difficulty): keep it current in place,
+        // keeping views, reviews and a hidden flag on the stored entry.
+        if (
+            "public".equals(recipe.path("source").asString("")) &&
+            saved.path("level").asInt(-1) != recipe.path("level").asInt(-1)
+        ) {
+            saved.put("level", recipe.path("level").asInt());
+            changed = true;
+        }
+        if (changed) save(id, existing);
         return false;
     }
 

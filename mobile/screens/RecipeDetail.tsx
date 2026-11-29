@@ -422,7 +422,7 @@ export function RecipeDetail({
             app.reactGuide({
               mood: 'happy',
               title: '한 끼 완성!',
-              message: '내 주방에 요리 기록을 남겼어요. 냉장고에서 남은 재료도 확인해보세요.',
+              message: '마이페이지에 요리 기록을 남겼어요. 냉장고에서 남은 재료도 확인해보세요.',
             });
             onClose();
           }}
@@ -722,7 +722,11 @@ export function RecipeDetail({
         )}
       </View>
 
-      {/* 재료 comes right under the summary: pick what you have, then read on. */}
+      {/* Summary → nutrition → 재료, then the rest of the recipe. */}
+      {original.nutrition && (
+        <NutritionCard nutrition={original.nutrition} calories={original.calories} />
+      )}
+
       <Section
         title="재료"
         detail={`${recipe.swaps.length ? `대체 가능한 재료 ${recipe.swaps.length}가지` : '“필요” 표시는 냉장고에 없는 재료예요'}`}
@@ -806,7 +810,7 @@ export function RecipeDetail({
                   recipe: recipe.name,
                 })),
               );
-              app.setNotice('내 주방의 장보기 리스트에 담았어요.');
+              app.setNotice('마이페이지의 장보기 리스트에 담았어요.');
             }}
           >{`없는 재료 ${missingItems.length}개 장보기에 담기`}</Button>
         )}
@@ -826,10 +830,6 @@ export function RecipeDetail({
           </Text>
         )}
       </Section>
-
-      {original.nutrition && (
-        <NutritionCard nutrition={original.nutrition} calories={original.calories} />
-      )}
 
       {recipe.video && (
         <Section

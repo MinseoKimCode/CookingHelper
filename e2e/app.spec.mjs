@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const tabs = ['홈', '내 냉장고', '저장', '내 주방', '커뮤니티'];
+const tabs = ['홈', '내 냉장고', '저장', '커뮤니티', '마이페이지'];
 
 /** Fails the test on uncaught page errors (React crashes, bad imports). */
 test.beforeEach(async ({ page }) => {
@@ -96,7 +96,7 @@ test('조리 모드: 단계 이동과 타이머 완료 안내', async ({ page })
 
 test('장보기 리스트에 추가하고 체크할 수 있다', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: '내 주방' }).click();
+  await page.getByRole('tab', { name: '마이페이지' }).click();
   await page.getByPlaceholder('예: 대파, 두부 1모').fill('두부');
   await page.getByRole('button', { name: '추가', exact: true }).click();
   const item = page.getByRole('checkbox', { name: '두부 구매 전' });

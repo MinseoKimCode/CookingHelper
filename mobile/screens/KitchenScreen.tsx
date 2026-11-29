@@ -7,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
 import { Button, Field } from '../components/ui';
-import { useKitchen } from '../state/AppProvider';
+import { useApp, useKitchen } from '../state/AppProvider';
 import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
@@ -468,6 +468,93 @@ function CookingLog() {
   );
 }
 
+/** 마이페이지 header: who I am in the community, and my cooking at a glance. */
+function ProfileHeader() {
+  const { nickname, setNickname, logs, saved, settings, setTab } = useApp();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(nickname);
+  const stats = cookStats(logs, localToday());
+  function save() {
+    setNickname(draft.trim().slice(0, 24));
+    setEditing(false);
+  }
+  const tiles: { label: string; value: string; onPress?: () => void }[] = [
+    { label: '만든 요리', value: `${stats.total}번` },
+    { label: '저장한 레시피', value: `${saved.length}개`, onPress: () => setTab('saved') },
+    {
+      label: '냉장고 재료',
+      value: `${settings.ingredients.length}개`,
+      onPress: () => setTab('pantry'),
+    },
+    { label: '연속 요리', value: `${stats.streak}일` },
+  ];
+  return (
+    <View style={[ui.card, { gap: 16 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={s.avatar}>
+          <Text style={{ fontSize: 30 }}>🧑‍🍳</Text>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          {editing ? (
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TextInput
+                autoFocus
+                accessibilityLabel="닉네임"
+                value={draft}
+                maxLength={24}
+                onChangeText={setDraft}
+                onSubmitEditing={save}
+                placeholder="닉네임"
+                placeholderTextColor={colors.muted}
+                style={[ui.input, { flex: 1, minWidth: 0, minHeight: 40, paddingVertical: 8 }]}
+              />
+              <Button small onPress={save}>
+                저장
+              </Button>
+            </View>
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="닉네임 바꾸기"
+              onPress={() => {
+                setDraft(nickname);
+                setEditing(true);
+              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Text style={[ui.heading, { fontSize: 20 }]} numberOfLines={1}>
+                {nickname || '한끼 요리사'}
+              </Text>
+              <Ionicons name="pencil" size={15} color={colors.muted} />
+            </Pressable>
+          )}
+          <Text style={ui.muted}>
+            {nickname
+              ? '커뮤니티 글과 후기에 이 이름이 보여요'
+              : '닉네임을 정하면 커뮤니티에서 쓰여요'}
+          </Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {tiles.map((tile, index) => (
+          <Pressable
+            key={tile.label}
+            accessibilityRole={tile.onPress ? 'button' : undefined}
+            disabled={!tile.onPress}
+            onPress={tile.onPress}
+            style={[s.stat, index > 0 && { borderLeftWidth: 1, borderLeftColor: colors.line }]}
+          >
+            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.ink }}>{tile.value}</Text>
+            <Text style={[ui.muted, { fontSize: 12 }]} numberOfLines={1}>
+              {tile.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function KitchenScreenContent() {
   const app = useKitchen();
   const [dietOpen, setDietOpen] = useState(false);
@@ -477,12 +564,9 @@ function KitchenScreenContent() {
   const excluded = app.settings.excluded;
   return (
     <LayoutScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
-      <SectionCover
-        title="내 주방"
-        detail="먹는 기준을 정하고, 장보고, 만든 요리를 기록해요."
-        icon="basket-outline"
-      />
-      {/* Recommending lives on 홈 and 내 냉장고; the kitchen leads with what was cooked and what to buy. */}
+      <SectionCover title="마이페이지" detail="내 요리 기록과 장보기, 식단 설정을 한곳에서." />
+      <ProfileHeader />
+      {/* Recommending lives on 홈 and 내 냉장고; this page leads with what was cooked and what to buy. */}
       <View style={[s.sectionHeading, { marginTop: 4 }]}>
         <Text accessibilityRole="header" style={ui.heading}>
           내가 만든 한 끼
@@ -563,6 +647,15 @@ function KitchenScreenContent() {
 export const KitchenScreen = React.memo(KitchenScreenContent);
 
 const s = StyleSheet.create({
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.light,
+  },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 4 },
   sectionHeading: { gap: 4, paddingHorizontal: 4, marginTop: 16 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   empty: {

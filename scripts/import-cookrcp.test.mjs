@@ -86,3 +86,36 @@ test('a row becomes a 2-serving catalog recipe with nutrition, diet tags and an 
   assert.ok(!shrimp.diet.includes('비건') && !shrimp.diet.includes('채식'));
   assert.equal(convertRow({ RCP_NM: '빈 레시피', RCP_PARTS_DTLS: '', MANUAL01: '' }), null);
 });
+
+test('difficulty spans 초보, 중급 and 고급 from steps, heat, time and hard techniques', async () => {
+  const { difficulty } = await import('./import-cookrcp.mjs');
+  const step = (text, heat = '없음') => ({ text, heat });
+  // Three plain steps: 초보.
+  assert.equal(difficulty([step('썬다'), step('섞는다'), step('담는다')], 6, 10), 0);
+  // Five steps with heat twice: 중급.
+  assert.equal(
+    difficulty(
+      [
+        step('썬다'),
+        step('볶는다', '중불'),
+        step('끓인다', '강불'),
+        step('섞는다'),
+        step('담는다'),
+      ],
+      8,
+      25,
+    ),
+    1,
+  );
+  // Shaping dumplings and deep frying across seven steps: 고급.
+  const hard = [
+    '반죽을 치댄다',
+    '소를 넣고 빚는다',
+    '기름에 튀긴다',
+    '건진다',
+    '소스를 만든다',
+    '버무린다',
+    '담는다',
+  ].map((text) => step(text, text.includes('튀긴') ? '강불' : '없음'));
+  assert.equal(difficulty(hard, 12, 50), 2);
+});

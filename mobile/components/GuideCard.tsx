@@ -31,7 +31,7 @@ const destinations: { action: GuideAction; label: string }[] = [
   { action: 'recipes', label: '홈' },
   { action: 'pantry', label: '재료 입력' },
   { action: 'saved', label: '저장한 요리' },
-  { action: 'kitchen', label: '내 주방' },
+  { action: 'kitchen', label: '마이페이지' },
   { action: 'community', label: '요리 이야기' },
 ];
 /**

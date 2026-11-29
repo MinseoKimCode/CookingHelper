@@ -343,7 +343,7 @@ export function PantryScreen() {
                   updateSettings({ pantry: names });
                 }}
               />
-              {/* Diet and allergies have their own card in 내 주방; here just what is active. */}
+              {/* Diet and allergies have their own card in 마이페이지; here just what is active. */}
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setTab('kitchen')}

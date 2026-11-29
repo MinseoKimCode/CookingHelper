@@ -222,7 +222,7 @@ export function Finish({
   return (
     <Section
       title="한 끼 완성! 기록을 남겨요"
-      detail={`${recipe.name} · ${recipe.servings}인분 — 내 주방의 요리 기록에 저장돼요.`}
+      detail={`${recipe.name} · ${recipe.servings}인분 — 마이페이지의 요리 기록에 저장돼요.`}
     >
       <Text style={ui.label}>만족도</Text>
       <Stars value={rating} onChange={setRating} />
