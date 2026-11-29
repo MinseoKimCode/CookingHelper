@@ -137,9 +137,6 @@ export function RecognitionResult({
         placeholder="쉼표로 나눠 입력해주세요"
         multiline
       />
-      <Text style={ui.muted}>
-        기본 인식: 사과·바나나·당근·브로콜리·오렌지. 하나도 찾지 못하면 AI로 한 번 더 확인해요.
-      </Text>
       <View style={ui.row}>
         <Button small disabled={!names.length || invalidName} onPress={() => onConfirm(names)}>
           {`선택한 재료 ${names.length}개 추가`}
