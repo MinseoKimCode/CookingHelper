@@ -312,6 +312,70 @@ export function CategoryRow({
   );
 }
 
+/**
+ * "유튜브 인기 요리": popular home-cooking videos that already have a recipe in their description
+ * or captions; one tap turns a video into a reviewed recipe and opens it. Hidden without a key.
+ */
+export function YoutubePopular({
+  onOpen,
+  wide = false,
+}: {
+  onOpen: (recipe: Recipe) => void;
+  wide?: boolean;
+}) {
+  const app = useApp();
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [making, setMaking] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!app.youtubeEnabled) return;
+    const controller = new AbortController();
+    api
+      .youtubeVideos('집밥', 'viewCount', controller.signal, true)
+      .then((result) => setVideos(result.videos))
+      .catch((e) => {
+        if (!controller.signal.aborted) setError((e as Error).message);
+      });
+    return () => controller.abort();
+  }, [app.youtubeEnabled]);
+  async function make(url: string) {
+    setMaking(url);
+    setError('');
+    try {
+      const result = await api.videoRecipe(url);
+      app.setNotice(
+        result.reused ? '이미 정리된 레시피를 열었어요.' : '영상을 레시피로 정리했어요.',
+      );
+      onOpen(result.recipe);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setMaking('');
+    }
+  }
+  if (!app.youtubeEnabled || (!videos.length && !error)) return null;
+  return (
+    <Section title="유튜브 인기 요리" detail="영상을 레시피로 정리해 바로 따라 할 수 있어요">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 12 }}
+      >
+        {videos.slice(0, 8).map((video) => (
+          <VideoCard
+            key={video.id}
+            width={wide ? 240 : 220}
+            video={video}
+            busy={making === video.url}
+            onRecipe={() => void make(video.url)}
+          />
+        ))}
+      </ScrollView>
+      {!!error && <Text style={ui.error}>{error}</Text>}
+    </Section>
+  );
+}
+
 export function TodayLineup({ onPick }: { onPick: (value: Exclude<Theme, ''>) => void }) {
   const now = new Date();
   const month = now.getMonth() + 1;

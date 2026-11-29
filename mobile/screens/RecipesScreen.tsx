@@ -426,14 +426,20 @@ function RecipesScreenContent({
       .catalog({ sort: 'popular', size: 10 }, controller.signal)
       .then((result) => setFeatured(result.recipes.map((row) => row.recipe)))
       .catch(() => undefined);
-    if (app.youtubeEnabled)
-      api
-        // The home preview shows only videos that can actually become a recipe.
-        .youtubeVideos('집밥', 'viewCount', controller.signal, true)
-        .then((result) => setVideos(result.videos))
-        .catch((e) => setVideoError((e as Error).message));
     return () => controller.abort();
-  }, [view, app.youtubeEnabled, dietKey(app.settings)]);
+  }, [view, dietKey(app.settings)]);
+  // The 유튜브 레시피 page starts from popular videos that can actually become a recipe.
+  useEffect(() => {
+    if (view !== 'videos' || !app.youtubeEnabled || videos.length) return;
+    const controller = new AbortController();
+    api
+      .youtubeVideos('집밥', 'viewCount', controller.signal, true)
+      .then((result) => setVideos(result.videos))
+      .catch((e) => {
+        if (!controller.signal.aborted) setVideoError((e as Error).message);
+      });
+    return () => controller.abort();
+  }, [view, app.youtubeEnabled]);
 
   async function searchVideos() {
     if (!videoQuery.trim()) return;
@@ -821,40 +827,10 @@ function RecipesScreenContent({
       </Section>
       <CategoryRow value="all" onChange={(value) => explore({ cuisine: value })} />
       <TodayLineup onPick={(value) => explore({ theme: value })} />
-      <RankingView compact onOpen={open} onMore={() => setView('ranking')} />
-      <Section
-        title="유튜브 인기 요리"
-        action="전체"
-        onAction={() => setView('videos')}
-        detail={
-          app.youtubeEnabled
-            ? '영상을 레시피로 정리해 바로 따라 할 수 있어요'
-            : '영상 주소를 붙여넣으면 레시피로 정리해드려요'
-        }
-      >
-        {app.youtubeEnabled && videos.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 12 }}
-          >
-            {videos.slice(0, 8).map((video) => (
-              <VideoCard
-                key={video.id}
-                width={wide ? 240 : 220}
-                video={video}
-                busy={making === video.url}
-                onRecipe={() => pick(video)}
-              />
-            ))}
-          </ScrollView>
-        ) : (
-          <Button secondary icon="logo-youtube" onPress={() => setView('videos')}>
-            유튜브 영상으로 레시피 만들기
-          </Button>
-        )}
-        {!!videoError && view === 'home' && <Text style={ui.error}>{videoError}</Text>}
-      </Section>
+      {/* Rankings and popular videos now lead the 커뮤니티 tab; home stays about cooking now. */}
+      <Button secondary icon="logo-youtube" onPress={() => setView('videos')}>
+        유튜브 영상으로 레시피 만들기
+      </Button>
     </LayoutScrollView>
   );
 }

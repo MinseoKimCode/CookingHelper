@@ -110,3 +110,18 @@ test('catalog recipes are re-checked against this user fridge', async () => {
   assert.equal(compactCount(1530), '1.5천');
   assert.equal(duration(330), '5:30');
 });
+
+test('a cooking step lists the ingredients it uses, in order, without 파 inside 양파', async () => {
+  const { stepIngredients } = await import('../mobile/recipeTools.ts');
+  const items = [
+    { name: '파', amount: 1 },
+    { name: '양파', amount: 1 },
+    { name: '김치', amount: 150 },
+    { name: '소금', amount: 0.3 },
+    { name: '달걀', amount: 2 },
+  ];
+  const used = (text) => stepIngredients(text, items).map((item) => item.name);
+  assert.deepEqual(used('재료 손질 김치는 한입 크기로, 양파는 채 썰어요'), ['김치', '양파']);
+  assert.deepEqual(used('대파 대신 파를 송송 썰고 소금을 뿌려요. 소금 조금 더'), ['파', '소금']);
+  assert.deepEqual(used('불을 끄고 잠시 둬요'), []);
+});

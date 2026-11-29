@@ -23,6 +23,7 @@ import {
   formatAmount,
   recipeFaq,
   scaleAmount,
+  stepIngredients,
   storeSearchUrl,
   videoSearchUrl,
 } from '../recipeTools';
@@ -36,6 +37,16 @@ function amountText(item: Ingredient, metric: boolean) {
     : { amount: item.amount, unit: item.unit };
   return `${formatAmount(value.amount)}${value.unit}`;
 }
+const stepAmount = {
+  fontSize: 14,
+  color: colors.ink,
+  fontWeight: '600' as const,
+  backgroundColor: colors.surface,
+  borderRadius: 8,
+  paddingHorizontal: 8,
+  paddingVertical: 3,
+  overflow: 'hidden' as const,
+};
 const tagStyle = {
   fontSize: 12,
   color: colors.green,
@@ -255,6 +266,12 @@ export function RecipeDetail({
   const [phase, setPhase] = useState<'cooking' | 'consume' | 'log'>('cooking');
   const [instructions, setInstructions] = useState<Record<number, string>>({});
   const current = recipe.steps[step];
+  const stepUses = current
+    ? stepIngredients(
+        `${current.title} ${instructions[step] || current.text}`,
+        [...recipe.ingredients, ...recipe.seasonings].filter((item) => item.amount > 0),
+      )
+    : [];
   const voice = useStepVoice(
     current ? stepSpeech(current, step, recipe.steps.length, instructions[step]) : '',
     cooking && phase === 'cooking',
@@ -497,6 +514,16 @@ export function RecipeDetail({
                 <Text style={[ui.text, { fontSize: 17, lineHeight: 27 }]}>
                   {instructions[step] || current.text}
                 </Text>
+                {/* How much of each ingredient this step uses, for the chosen servings. */}
+                {stepUses.length > 0 && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {stepUses.map((item) => (
+                      <Text key={item.name} style={stepAmount}>
+                        {item.name} {amountText(item, metric)}
+                      </Text>
+                    ))}
+                  </View>
+                )}
                 <Text style={ui.muted}>
                   약 {current.minutes}분 · {current.heat}
                 </Text>
@@ -691,66 +718,7 @@ export function RecipeDetail({
         )}
       </View>
 
-      {original.nutrition && (
-        <NutritionCard nutrition={original.nutrition} calories={original.calories} />
-      )}
-
-      {recipe.video && (
-        <Section
-          title="원본 영상"
-          detail="이 레시피는 아래 영상을 AI로 분석해 정리했어요. 조회수는 제작자에게 가요."
-        >
-          <ListRow
-            image={recipe.video.thumbnail || recipe.photo?.url}
-            title={recipe.video.title}
-            caption={`${recipe.video.channel}${recipe.video.views ? ` · 조회수 ${compactCount(recipe.video.views)}회` : ''}${recipe.video.seconds ? ` · ${duration(recipe.video.seconds)}` : ''}`}
-            onPress={() => open(recipe.video!.url)}
-          />
-          <Button secondary icon="logo-youtube" onPress={() => open(recipe.video!.url)}>
-            원본 영상 보기
-          </Button>
-        </Section>
-      )}
-
-      <View style={[ui.card, { backgroundColor: colors.light, gap: 8 }]}>
-        <Text style={[ui.label, { color: colors.green }]}>한끼 AI의 한마디</Text>
-        <Text style={ui.text}>{explanation}</Text>
-        {!!recipe.pair && (
-          <Text style={[ui.muted, { color: colors.sub }]}>곁들이면 좋아요 · {recipe.pair}</Text>
-        )}
-        {app.aiEnabled && recipe.source !== 'ai' && !recipe.video && (
-          <Button small ghost busy={explaining} onPress={() => void explain()}>
-            AI에게 자세히 물어보기
-          </Button>
-        )}
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8 }}
-      >
-        {jumps.map((item) => (
-          <Pressable
-            key={item.value}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.label} 섹션으로 이동`}
-            onPress={() => {
-              const y = offsets.current[item.value];
-              if (y !== undefined) setScrollTarget({ y });
-            }}
-            style={{
-              paddingHorizontal: 16,
-              paddingVertical: 9,
-              borderRadius: 18,
-              backgroundColor: colors.surface,
-            }}
-          >
-            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.sub }}>{item.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
+      {/* 재료 comes right under the summary: pick what you have, then read on. */}
       <Section
         title="재료"
         detail={`${recipe.swaps.length ? `대체 가능한 재료 ${recipe.swaps.length}가지` : '“필요” 표시는 냉장고에 없는 재료예요'}`}
@@ -854,6 +822,66 @@ export function RecipeDetail({
           </Text>
         )}
       </Section>
+
+      {original.nutrition && (
+        <NutritionCard nutrition={original.nutrition} calories={original.calories} />
+      )}
+
+      {recipe.video && (
+        <Section
+          title="원본 영상"
+          detail="이 레시피는 아래 영상을 AI로 분석해 정리했어요. 조회수는 제작자에게 가요."
+        >
+          <ListRow
+            image={recipe.video.thumbnail || recipe.photo?.url}
+            title={recipe.video.title}
+            caption={`${recipe.video.channel}${recipe.video.views ? ` · 조회수 ${compactCount(recipe.video.views)}회` : ''}${recipe.video.seconds ? ` · ${duration(recipe.video.seconds)}` : ''}`}
+            onPress={() => open(recipe.video!.url)}
+          />
+          <Button secondary icon="logo-youtube" onPress={() => open(recipe.video!.url)}>
+            원본 영상 보기
+          </Button>
+        </Section>
+      )}
+
+      <View style={[ui.card, { backgroundColor: colors.light, gap: 8 }]}>
+        <Text style={[ui.label, { color: colors.green }]}>한끼 AI의 한마디</Text>
+        <Text style={ui.text}>{explanation}</Text>
+        {!!recipe.pair && (
+          <Text style={[ui.muted, { color: colors.sub }]}>곁들이면 좋아요 · {recipe.pair}</Text>
+        )}
+        {app.aiEnabled && recipe.source !== 'ai' && !recipe.video && (
+          <Button small ghost busy={explaining} onPress={() => void explain()}>
+            AI에게 자세히 물어보기
+          </Button>
+        )}
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8 }}
+      >
+        {jumps.map((item) => (
+          <Pressable
+            key={item.value}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.label} 섹션으로 이동`}
+            onPress={() => {
+              const y = offsets.current[item.value];
+              if (y !== undefined) setScrollTarget({ y });
+            }}
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 9,
+              borderRadius: 18,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.sub }}>{item.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
 
       <Section
         title="조리 과정"

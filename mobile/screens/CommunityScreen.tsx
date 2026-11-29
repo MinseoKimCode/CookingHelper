@@ -4,17 +4,26 @@ import { loadOwnership, rememberOwnership } from '../services/ownership';
 import { DesktopLayout, LayoutScrollView, PhoneFrame } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, RefreshControl, Text, View } from 'react-native';
 import { Button, Empty, Field, Sheet } from '../components/ui';
 import { useApp } from '../state/AppProvider';
 import { api, assetUrl } from '../services/api';
 import { pickPhoto } from '../services/photos';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { colors, ui } from '../theme';
-import type { Post } from '../types';
+import type { Post, Recipe } from '../types';
+import { RankingView, YoutubePopular } from '../components/Discover';
+import { personalize } from '../recipeTools';
 
-function CommunityScreenContent() {
-  const { viewer, nickname, setNickname, setNotice, reactGuide } = useApp();
+function CommunityScreenContent({ onOpen }: { onOpen: (recipe: Recipe) => void }) {
+  const { viewer, nickname, setNickname, setNotice, reactGuide, settings } = useApp();
+  const [pulling, setPulling] = useState(false);
+  // Bumped by pull-to-refresh so the rankings and videos fetch again.
+  const [round, setRound] = useState(0);
+  const [allRanks, setAllRanks] = useState(false);
+  // Catalog recipes were made for another fridge: check what this user is missing before opening.
+  const openRecipe = (recipe: Recipe) =>
+    onOpen(personalize(recipe, settings.ingredients, settings.pantry));
   const [pendingOwnership, setPendingOwnership] = useState<Record<string, string>>({});
   const [ownership, setOwnership] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -263,7 +272,23 @@ function CommunityScreenContent() {
   }
   return (
     <>
-      <LayoutScrollView contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
+      <LayoutScrollView
+        contentContainerStyle={ui.page}
+        keyboardShouldPersistTaps="handled"
+        // Pull down to refresh, like other feeds; it also reloads the rankings and videos.
+        refreshControl={
+          <RefreshControl
+            refreshing={pulling}
+            onRefresh={() => {
+              setPulling(true);
+              setRound((value) => value + 1);
+              void load().finally(() => setPulling(false));
+            }}
+            tintColor={colors.green}
+            colors={[colors.green]}
+          />
+        }
+      >
         {Object.keys(pendingOwnership).length > 0 && (
           <View style={ui.card}>
             <Text style={ui.error}>
@@ -277,21 +302,33 @@ function CommunityScreenContent() {
         )}
         <SectionCover
           title="함께 차리는 식탁"
-          detail="오늘 만든 요리와 작은 발견을 나눠보세요."
+          detail="요즘 뜨는 요리를 구경하고, 만든 요리 이야기를 나눠보세요."
           icon="chatbubbles-outline"
         />
-        <View style={ui.row}>
+        {/* Like other community apps: what is hot first, then the board. */}
+        <RankingView
+          key={`rank-${round}`}
+          compact={!allRanks}
+          onOpen={openRecipe}
+          onMore={() => setAllRanks(true)}
+        />
+        <YoutubePopular key={`yt-${round}`} onOpen={openRecipe} wide={desktop} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12, marginTop: 8 }}>
+          <View style={{ flex: 1, gap: 2, paddingHorizontal: 4 }}>
+            <Text accessibilityRole="header" style={ui.heading}>
+              게시판
+            </Text>
+            <Text style={ui.muted}>만든 요리, 실패담, 꿀팁 무엇이든 좋아요</Text>
+          </View>
           <Button
+            small
             icon="create-outline"
             onPress={() => {
               setAuthor(nickname);
               setWriting(true);
             }}
           >
-            이야기 쓰기
-          </Button>
-          <Button secondary busy={loading} onPress={() => void load()}>
-            새로고침
+            글쓰기
           </Button>
         </View>
         {feedError ? <Text style={ui.error}>{feedError}</Text> : null}

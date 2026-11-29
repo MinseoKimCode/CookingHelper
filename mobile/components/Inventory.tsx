@@ -65,7 +65,7 @@ function InventoryContent() {
       )}
       {undo && (
         <Button small ghost icon="arrow-undo-outline" onPress={app.undoConsumption}>
-          마지막 조리 차감 되돌리기
+          마지막에 냉장고에서 뺀 양 되돌리기
         </Button>
       )}
     </View>

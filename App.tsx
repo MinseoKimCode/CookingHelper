@@ -303,7 +303,7 @@ function Main() {
                 )}
                 {app.tab === 'saved' && <RecipesScreen wide={grid} savedOnly onOpen={setRecipe} />}
                 {app.tab === 'kitchen' && <KitchenScreen />}
-                {app.tab === 'community' && <CommunityScreen />}
+                {app.tab === 'community' && <CommunityScreen onOpen={setRecipe} />}
               </View>
               {!wide && navigation}
             </View>

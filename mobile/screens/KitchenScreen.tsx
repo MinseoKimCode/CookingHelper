@@ -1,6 +1,5 @@
 import { DataBackup } from '../components/DataBackup';
 import { DietSettings } from '../components/DietSettings';
-import { FridgeStrip } from '../components/Fridge';
 import { ModerationPanel } from '../components/ModerationPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -8,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
 import { Button, Field } from '../components/ui';
-import { useKitchen, useRecommendations } from '../state/AppProvider';
+import { useKitchen } from '../state/AppProvider';
 import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
@@ -471,11 +470,9 @@ function CookingLog() {
 
 function KitchenScreenContent() {
   const app = useKitchen();
-  const { searching } = useRecommendations();
   const [dietOpen, setDietOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
   const toBuy = (app.settings.shopping || []).filter((item) => !item.checked).length;
-  const ingredients = app.settings.ingredients;
   const diet = dietOptions.find((option) => option.value === (app.settings.diet || 'none'));
   const excluded = app.settings.excluded;
   return (
@@ -485,32 +482,28 @@ function KitchenScreenContent() {
         detail="먹는 기준을 정하고, 장보고, 만든 요리를 기록해요."
         icon="basket-outline"
       />
-      <View style={s.today}>
-        <View style={{ gap: 4 }}>
-          <Text style={s.eyebrow}>오늘의 주방</Text>
-          <Text style={ui.heading}>
-            {ingredients.length
-              ? '있는 재료로 한 끼 준비해요'
-              : '냉장고에 있는 재료부터 알려주세요'}
-          </Text>
-          <Text style={ui.muted}>
-            {ingredients.length
-              ? `${app.settings.servings}인분 기준으로 식단과 제외 재료를 반영해 요리를 찾아요.`
-              : '재료를 등록하면 만들 수 있는 요리와 부족한 재료를 찾을 수 있어요.'}
-          </Text>
-        </View>
-        <FridgeStrip
-          names={ingredients}
-          stock={app.settings.stock || []}
-          onOpen={() => app.setTab('pantry')}
-        />
-        <Button
-          icon={ingredients.length ? 'sparkles-outline' : 'add'}
-          busy={searching}
-          onPress={() => (ingredients.length ? void app.recommend() : app.setTab('pantry'))}
-        >
-          {ingredients.length ? '이 재료로 요리 추천받기' : '냉장고 재료 등록하기'}
-        </Button>
+      {/* Recommending lives on 홈 and 내 냉장고; the kitchen leads with what was cooked and what to buy. */}
+      <View style={[s.sectionHeading, { marginTop: 4 }]}>
+        <Text accessibilityRole="header" style={ui.heading}>
+          내가 만든 한 끼
+        </Text>
+        <Text style={ui.muted}>어떤 요리가 좋았는지 돌아보고 다음에도 만들어 보세요.</Text>
+      </View>
+      <CookingLog />
+      <View style={s.sectionHeading}>
+        <Text accessibilityRole="header" style={ui.heading}>
+          다음 장보기
+        </Text>
+        <Text style={ui.muted}>
+          {toBuy ? `아직 살 재료 ${toBuy}개가 있어요.` : '만들 요리에 필요한 것만 챙겨요.'}
+        </Text>
+      </View>
+      <ShoppingList />
+      <VideoShopping />
+      <View style={s.sectionHeading}>
+        <Text accessibilityRole="header" style={ui.heading}>
+          설정
+        </Text>
       </View>
       <View style={ui.card}>
         <Pressable
@@ -541,23 +534,6 @@ function KitchenScreenContent() {
         )}
         {dietOpen && <DietSettings embedded />}
       </View>
-      <View style={s.sectionHeading}>
-        <Text accessibilityRole="header" style={ui.heading}>
-          다음 장보기 준비
-        </Text>
-        <Text style={ui.muted}>
-          {toBuy ? `아직 살 재료 ${toBuy}개가 있어요.` : '만들 요리에 필요한 것만 챙겨요.'}
-        </Text>
-      </View>
-      <ShoppingList />
-      <VideoShopping />
-      <View style={s.sectionHeading}>
-        <Text accessibilityRole="header" style={ui.heading}>
-          내가 만든 한 끼
-        </Text>
-        <Text style={ui.muted}>어떤 요리가 좋았는지 돌아보고 다음에도 만들어 보세요.</Text>
-      </View>
-      <CookingLog />
       <View style={ui.card}>
         <Pressable
           accessibilityRole="button"
@@ -587,8 +563,6 @@ function KitchenScreenContent() {
 export const KitchenScreen = React.memo(KitchenScreenContent);
 
 const s = StyleSheet.create({
-  today: { ...ui.card, backgroundColor: colors.light, gap: 20 },
-  eyebrow: { fontSize: 13, fontWeight: '700', color: colors.green },
   sectionHeading: { gap: 4, paddingHorizontal: 4, marginTop: 16 },
   settingRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   empty: {

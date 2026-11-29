@@ -157,21 +157,24 @@ export function Consumption({ recipe, finish }: { recipe: Recipe; finish: () => 
   });
   return (
     <View style={ui.card}>
-      <Text style={ui.heading}>실제 사용량 확인</Text>
-      <Text style={ui.muted}>재고와 단위가 일치하는 분량을 채웠어요. 빈칸은 차감하지 않아요.</Text>
+      <Text style={ui.heading}>냉장고에서 쓴 만큼 빼기</Text>
+      <Text style={ui.muted}>
+        이번 요리에 쓴 양을 미리 채워뒀어요. 맞게 고치면 냉장고 재고에서 그만큼 빠져요. 비워두면 그
+        재료는 그대로 둬요.
+      </Text>
       {stock.map((item) => (
         <Field
           key={item.name}
-          label={item.name + ' · 보유 ' + item.quantity + item.unit}
+          label={item.name + ' · 지금 ' + item.quantity + item.unit + ' 있음'}
           value={amounts[item.name] || ''}
-          placeholder={'사용량 (' + item.unit + ')'}
+          placeholder={'쓴 양 (' + item.unit + ')'}
           keyboardType="decimal-pad"
           onChangeText={(text) => setAmounts((prev) => ({ ...prev, [item.name]: text }))}
         />
       ))}
       {invalid && (
         <Text style={ui.error}>
-          사용량은 보유량 이하로 입력해주세요. 소수점 셋째 자리까지 기록할 수 있어요.
+          쓴 양은 냉장고에 있는 양보다 많을 수 없어요. 숫자로 입력해주세요.
         </Text>
       )}
       <Button
@@ -187,10 +190,10 @@ export function Consumption({ recipe, finish }: { recipe: Recipe; finish: () => 
           finish();
         }}
       >
-        사용량 확정하고 완료
+        냉장고에서 빼고 요리 끝내기
       </Button>
       <Button ghost onPress={finish}>
-        차감 없이 완료
+        냉장고는 그대로 두고 끝내기
       </Button>
     </View>
   );

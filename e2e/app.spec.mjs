@@ -38,7 +38,7 @@ test('앱이 열리고 모든 탭으로 이동할 수 있다', async ({ page }) 
     await expect(tab).toHaveAttribute('aria-selected', 'true');
   }
   await page.getByRole('tab', { name: '커뮤니티' }).click();
-  await expect(page.getByText('이야기 쓰기')).toBeVisible();
+  await expect(page.getByRole('button', { name: '글쓰기' })).toBeVisible();
 });
 
 test('재료 입력 → AI 추천 → 상세 → 저장, 새로고침 후에도 유지', async ({ page }) => {
@@ -112,7 +112,7 @@ test('커뮤니티에 글을 올리고 좋아요·댓글을 남길 수 있다', 
   const title = `E2E 후기 ${Date.now()}`;
   await page.goto('/');
   await page.getByRole('tab', { name: '커뮤니티' }).click();
-  await page.getByText('이야기 쓰기').click();
+  await page.getByRole('button', { name: '글쓰기' }).click();
   await page.getByLabel('닉네임').fill('테스터');
   await page.getByLabel('제목').fill(title);
   await page.getByLabel('요리 이야기').fill('토마토 달걀볶음을 만들어 봤어요. 간단하고 맛있어요.');

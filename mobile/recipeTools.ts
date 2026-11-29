@@ -81,6 +81,29 @@ export function localToday(now = new Date()) {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+/**
+ * Ingredients a cooking step mentions, in the order they appear in its text, so the step can
+ * say how much to use ("양파 1개 · 김치 150g"). Longer names claim their text first, so 양파
+ * is not also counted as 파; each ingredient is listed once.
+ */
+export function stepIngredients<T extends { name: string }>(text: string, items: T[]): T[] {
+  const taken: [number, number][] = [];
+  const found: { item: T; at: number }[] = [];
+  const byLength = [...items]
+    .filter((item) => item.name.trim().length > 0)
+    .sort((a, b) => b.name.length - a.name.length);
+  for (const item of byLength) {
+    const name = item.name.trim();
+    for (let at = text.indexOf(name); at >= 0; at = text.indexOf(name, at + 1)) {
+      const end = at + name.length;
+      if (taken.some(([s, e]) => at < e && end > s)) continue;
+      taken.push([at, end]);
+      if (!found.some((entry) => entry.item === item)) found.push({ item, at });
+    }
+  }
+  return found.sort((a, b) => a.at - b.at).map((entry) => entry.item);
+}
+
 /** The last `count` days ending today, oldest first, with how many dishes were cooked each day. */
 export function recentDays(logs: CookLog[], today: string, count = 7) {
   const counts = new Map<string, number>();
