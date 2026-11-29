@@ -14,6 +14,7 @@ import { RecognitionResult } from '../components/RecognitionResult';
 import { colors, ui } from '../theme';
 import {
   cuisineOptions,
+  dietOptions,
   levelLabels,
   parseIngredients,
   validateIngredientNames,
@@ -42,7 +43,6 @@ export function PantryScreen() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [recognition, setRecognition] = useState<Recognition | null>(null);
   const [pantryDraft, setPantryDraft] = useState(settings.pantry.join(', '));
-  const [excludedDraft, setExcludedDraft] = useState(settings.excluded.join(', '));
   const [listening, setListening] = useState(false);
   const [selected, setSelected] = useState('');
   useGuideActivity(
@@ -341,20 +341,28 @@ export function PantryScreen() {
                   updateSettings({ pantry: names });
                 }}
               />
-              <Field
-                label="제외 재료 · 알레르기"
-                placeholder="예: 우유, 밀"
-                value={excludedDraft}
-                onChangeText={(text) => {
-                  const names = parseIngredients(text);
-                  if (!validateIngredientNames(names)) {
-                    setNotice('제외 재료는 60개까지, 이름은 40자 이내로 입력해주세요.');
-                    return;
-                  }
-                  setExcludedDraft(text);
-                  updateSettings({ excluded: names });
-                }}
-              />
+              {/* Diet and allergies have their own card in 내 주방; here just what is active. */}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setTab('kitchen')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={ui.label}>식단 · 알레르기</Text>
+                  <Text style={ui.muted} numberOfLines={2}>
+                    {[
+                      settings.diet && settings.diet !== 'none'
+                        ? dietOptions.find((o) => o.value === settings.diet)?.label
+                        : '',
+                      settings.excluded.length ? `${settings.excluded.join(', ')} 제외` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || '등록 안 함 · 비건이나 알레르기를 설정할 수 있어요'}
+                  </Text>
+                </View>
+                <Text style={{ color: colors.green, fontSize: 14, fontWeight: '600' }}>설정</Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.green} />
+              </Pressable>
               <View style={{ gap: 8 }}>
                 <Text style={ui.label}>추가로 사도 되는 재료</Text>
                 <Choice

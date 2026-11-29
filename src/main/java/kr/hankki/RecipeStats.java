@@ -32,6 +32,7 @@ class RecipeStats {
     private final ObjectMapper json;
     private final DocumentDatabase database;
     private final Moderation moderation;
+    private final DietFilter dietFilter;
     // One counted view per viewer and recipe every 30 minutes keeps rankings from being inflated by reopening.
     private final Map<String, Long> recentViews = new ConcurrentHashMap<>();
 
@@ -39,11 +40,13 @@ class RecipeStats {
         ObjectMapper json,
         DocumentDatabase database,
         Moderation moderation,
+        DietFilter dietFilter,
         @Value("${RECIPE_STATS_STORAGE:.recipe-stats}") String directory
     ) {
         this.json = json;
         this.database = database;
         this.moderation = moderation;
+        this.dietFilter = dietFilter;
         this.directory = Path.of(directory);
     }
 
@@ -143,8 +146,11 @@ class RecipeStats {
         @RequestParam(defaultValue = "") String source,
         @RequestParam(defaultValue = "latest") String sort,
         @RequestParam(defaultValue = "0") int page,
-        @RequestParam(defaultValue = "20") int size
+        @RequestParam(defaultValue = "20") int size,
+        @RequestParam(defaultValue = "none") String diet,
+        @RequestParam(defaultValue = "") String avoid
     ) throws IOException {
+        var keep = dietFilter.rule(diet, avoid);
         if (
             q.length() > 60 ||
             page < 0 ||
@@ -159,7 +165,7 @@ class RecipeStats {
         synchronized (store) {
             return store
                 .recipes()
-                .catalog(q, cuisine, maxTime, level, caloriesMax, source, sort, page, size);
+                .catalog(q, cuisine, maxTime, level, caloriesMax, source, sort, page, size, keep);
         }
     }
 
@@ -220,7 +226,12 @@ class RecipeStats {
     }
 
     @GetMapping("/rankings")
-    ObjectNode rankings(@RequestParam(defaultValue = "today") String period) throws IOException {
+    ObjectNode rankings(
+        @RequestParam(defaultValue = "today") String period,
+        @RequestParam(defaultValue = "none") String diet,
+        @RequestParam(defaultValue = "") String avoid
+    ) throws IOException {
+        var keep = dietFilter.rule(diet, avoid);
         long since = switch (period) {
             case "today" -> LocalDate.now(SEOUL).atStartOfDay(SEOUL).toInstant().toEpochMilli();
             case "week" -> Instant.now().minus(Duration.ofDays(7)).toEpochMilli();
@@ -229,7 +240,7 @@ class RecipeStats {
         };
         var store = store();
         synchronized (store) {
-            return store.recipes().rankings(period, since);
+            return store.recipes().rankings(period, since, keep);
         }
     }
 

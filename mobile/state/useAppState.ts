@@ -2,7 +2,7 @@ import type { BackupData } from '../backup';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { deduct, restore } from '../inventory';
-import { api } from '../services/api';
+import { api, setDietProfile } from '../services/api';
 import { defaultSettings, loadStorage, saveStorage, type Stored } from '../services/storage';
 import type { CookLog, Recipe, Settings, ShoppingItem, Tab } from '../types';
 import { localToday, mergeShopping } from '../recipeTools';
@@ -10,6 +10,8 @@ import { resolveGuide, type GuideActivity, type GuideMessage } from '../guide';
 
 export function useAppState() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
+  // Set during render (not in an effect): screens fetch in their own effects, which run first.
+  setDietProfile(settings.diet, settings.excluded);
   const [saved, setSaved] = useState<Recipe[]>([]);
   const [logs, setLogs] = useState<CookLog[]>([]);
   const [views, setViews] = useState<Record<string, number>>({});

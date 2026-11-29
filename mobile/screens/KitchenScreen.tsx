@@ -1,18 +1,19 @@
 import { DataBackup } from '../components/DataBackup';
+import { DietSettings } from '../components/DietSettings';
 import { ModerationPanel } from '../components/ModerationPanel';
 import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
-import { Button, Choice, Field } from '../components/ui';
+import { Button, Field } from '../components/ui';
 import { useKitchen } from '../state/AppProvider';
 import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
 import { ingredientInfo } from '../ingredientInfo';
 import { colors, ui } from '../theme';
-import { dietOptions, type VideoAnalysis } from '../types';
+import type { VideoAnalysis } from '../types';
 
 function ShoppingList() {
   const app = useKitchen();
@@ -475,23 +476,7 @@ function KitchenScreenContent() {
       <CookingLog />
       <VideoShopping />
       <Text style={s.group}>설정</Text>
-      <View style={ui.card}>
-        <Text style={ui.heading}>식단 설정</Text>
-        <Text style={ui.muted}>
-          추천과 메뉴 탐색에 반영돼요. 알레르기 재료는 내 냉장고의 요리 설정에서 제외해주세요.
-        </Text>
-        <Choice
-          options={dietOptions}
-          value={app.settings.diet || 'none'}
-          onChange={(diet) => app.updateSettings({ diet })}
-        />
-        {app.settings.excluded.length > 0 ? (
-          <Text style={ui.muted}>제외 재료 · 알레르기: {app.settings.excluded.join(', ')}</Text>
-        ) : null}
-        <Button small ghost icon="options-outline" onPress={() => app.setTab('pantry')}>
-          제외 재료 · 알레르기 설정하기
-        </Button>
-      </View>
+      <DietSettings />
       <DataBackup />
       {/* Admin-only, so it sits at the very bottom as a quiet link rather than its own card. */}
       <ModerationPanel />

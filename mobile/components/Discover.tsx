@@ -21,6 +21,7 @@ import { mealOf, pickLine, pickMenu } from '../menuPick';
 import { Button, Choice, ListRow, Section, type IconName } from './ui';
 import {
   cuisineOptions,
+  dietKey,
   missingCount,
   type Channel,
   type Cuisine,
@@ -55,6 +56,11 @@ export function HomeHero({ onOpen }: { onOpen: (recipe: Recipe) => void }) {
   const menuPool = useRef<Recipe[] | null>(null);
   const recentPicks = useRef<string[]>([]);
   const [picked, setPicked] = useState<{ recipe: Recipe; title: string } | null>(null);
+  // A new diet or allergy means the cached pool may hold dishes the user cannot eat.
+  const diet = dietKey(app.settings);
+  useEffect(() => {
+    menuPool.current = null;
+  }, [diet]);
   // The hero hosts the guide on home, so the small top bar steps aside while it is shown.
   useEffect(() => {
     app.setGuideDocked(true);
@@ -381,7 +387,7 @@ export function RankingView({
   useEffect(() => {
     void load();
     return () => active.current?.abort();
-  }, [period]);
+  }, [period, dietKey(app.settings)]);
   const shown = compact ? rows.slice(0, 5) : rows;
   return (
     <Section title="지금 뜨는 레시피" action={compact ? '전체' : undefined} onAction={onMore}>

@@ -22,6 +22,7 @@ import { personalize } from '../recipeTools';
 import { colors, radius, ui } from '../theme';
 import {
   cuisineOptions,
+  dietKey,
   filterOptions,
   missingCount,
   type Cuisine,
@@ -411,7 +412,7 @@ function RecipesScreenContent({
   useEffect(() => {
     if (view === 'explore' && !theme) void loadCatalog(0);
     return () => active.current?.abort();
-  }, [view, cuisine, filter, sort, theme]);
+  }, [view, cuisine, filter, sort, theme, dietKey(app.settings)]);
   useEffect(() => {
     if (view === 'explore' && theme) {
       setRows([]);
@@ -432,7 +433,7 @@ function RecipesScreenContent({
         .then((result) => setVideos(result.videos))
         .catch((e) => setVideoError((e as Error).message));
     return () => controller.abort();
-  }, [view, app.youtubeEnabled]);
+  }, [view, app.youtubeEnabled, dietKey(app.settings)]);
 
   async function searchVideos() {
     if (!videoQuery.trim()) return;

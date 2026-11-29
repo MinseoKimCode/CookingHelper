@@ -5,7 +5,7 @@ import { Section } from './ui';
 import { api } from '../services/api';
 import { useApp } from '../state/AppProvider';
 import { personalize } from '../recipeTools';
-import type { Recipe } from '../types';
+import { dietKey, type Recipe } from '../types';
 
 /**
  * "Other dishes with this ingredient": a free catalog search (no AI call) for the
@@ -37,7 +37,7 @@ export function RelatedRecipes({
       )
       .catch(() => undefined);
     return () => controller.abort();
-  }, [recipe.id, main]);
+  }, [recipe.id, main, dietKey(app.settings)]);
   if (!rows.length) return null;
   return (
     <Section title={`${main} 들어간 다른 요리`} detail="같은 재료로 다음 끼니도 정해보세요">

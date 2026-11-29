@@ -95,6 +95,21 @@ export async function request<T>(
     signal?.removeEventListener('abort', abort);
   }
 }
+/**
+ * The user's diet and allergies, attached to every catalog and ranking request so browsing,
+ * rankings, related dishes and the menu pick never show what they cannot eat. Kept in sync
+ * with settings by the app state.
+ */
+let dietProfile = { diet: 'none', avoid: [] as string[] };
+export function setDietProfile(diet: string | undefined, avoid: string[]) {
+  dietProfile = { diet: diet || 'none', avoid };
+}
+const dietQuery = () =>
+  (dietProfile.diet !== 'none' ? `&diet=${dietProfile.diet}` : '') +
+  (dietProfile.avoid.length
+    ? `&avoid=${encodeURIComponent(dietProfile.avoid.slice(0, 60).join(','))}`
+    : '');
+
 export const api = {
   status: () =>
     request<{ aiEnabled: boolean; youtubeEnabled?: boolean; ttsEnabled?: boolean }>('/api/status'),
@@ -117,7 +132,8 @@ export const api = {
         Object.entries(query)
           .filter(([, v]) => v !== undefined && v !== '' && v !== 'all')
           .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
-          .join('&'),
+          .join('&') +
+        dietQuery(),
       undefined,
       signal,
     ),
@@ -169,7 +185,11 @@ export const api = {
       signal,
     ),
   rankings: (period: 'today' | 'week' | 'all', signal?: AbortSignal) =>
-    request<{ rankings: Ranking[] }>(`/api/rankings?period=${period}`, undefined, signal),
+    request<{ rankings: Ranking[] }>(
+      `/api/rankings?period=${period}${dietQuery()}`,
+      undefined,
+      signal,
+    ),
   view: (id: string, viewer: string) =>
     request<Ranking>(`/api/recipes/${encodeURIComponent(id)}/view`, { viewer }),
   reviews: (id: string, signal?: AbortSignal) =>

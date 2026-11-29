@@ -254,6 +254,10 @@ export const parseIngredients = (value: string) => [
       .filter(Boolean),
   ),
 ];
+/** Changes whenever the diet or the avoided ingredients change, so recipe lists can refetch. */
+export const dietKey = (settings: Pick<Settings, 'diet' | 'excluded'>) =>
+  `${settings.diet || 'none'}|${settings.excluded.join(',')}`;
+
 export const missingCount = (recipe: Recipe) =>
   recipe.missing.length + (recipe.missingSeasonings?.length ?? 0);
 

@@ -172,7 +172,8 @@ final class RecipeIndex {
         String source,
         String sort,
         int page,
-        int size
+        int size,
+        java.util.function.Predicate<JsonNode> keep
     ) throws IOException {
         var where = new StringBuilder("hidden=FALSE");
         var params = new ArrayList<Object>();
@@ -209,7 +210,39 @@ final class RecipeIndex {
                 case "name" -> "recipe_name ASC";
                 default -> "created_at DESC";
             } + ", id ASC";
+        String deduplicated =
+            "SELECT * FROM (SELECT c.*, ROW_NUMBER() OVER(PARTITION BY dish_key ORDER BY " +
+            order +
+            ") AS position FROM recipe_catalog c WHERE " +
+            where +
+            ") WHERE position=1 ORDER BY " +
+            order;
         try {
+            // Diet and allergy rules read each recipe's JSON, so filter here and page after.
+            if (keep != null) {
+                var kept = new ArrayList<ObjectNode>();
+                try (var query = connection.prepareStatement(deduplicated)) {
+                    bind(query, params);
+                    try (var rows = query.executeQuery()) {
+                        while (rows.next()) {
+                            var item = row(rows);
+                            if (keep.test(item.path("recipe"))) kept.add(item);
+                        }
+                    }
+                }
+                var result = json
+                    .createObjectNode()
+                    .put("total", kept.size())
+                    .put("page", page)
+                    .put("hasMore", (long) (page + 1) * size < kept.size());
+                var list = result.putArray("recipes");
+                for (
+                    int i = page * size;
+                    i < Math.min(kept.size(), (page + 1) * size);
+                    i++
+                ) list.add(kept.get(i));
+                return result;
+            }
             int total;
             try (
                 var query = connection.prepareStatement(
@@ -228,14 +261,7 @@ final class RecipeIndex {
                 .put("page", page)
                 .put("hasMore", (long) (page + 1) * size < total);
             var list = result.putArray("recipes");
-            String sql =
-                "SELECT * FROM (SELECT c.*, ROW_NUMBER() OVER(PARTITION BY dish_key ORDER BY " +
-                order +
-                ") AS position FROM recipe_catalog c WHERE " +
-                where +
-                ") WHERE position=1 ORDER BY " +
-                order +
-                " LIMIT ? OFFSET ?";
+            String sql = deduplicated + " LIMIT ? OFFSET ?";
             try (var query = connection.prepareStatement(sql)) {
                 var paging = new ArrayList<Object>(params);
                 paging.add(size);
@@ -268,15 +294,24 @@ final class RecipeIndex {
         }
     }
 
-    ObjectNode rankings(String period, long since) throws IOException {
+    ObjectNode rankings(
+        String period,
+        long since,
+        java.util.function.Predicate<JsonNode> keep
+    ) throws IOException {
+        // With a diet/allergy rule, read further down the list so 20 suitable dishes can remain.
         String sql =
-            "SELECT * FROM (SELECT c.recipe, c.created_at, c.review_count, c.rating, c.recipe_name, c.id, v.views, ROW_NUMBER() OVER(PARTITION BY c.dish_key ORDER BY v.views DESC, c.recipe_name, c.id) AS position FROM recipe_catalog c JOIN (SELECT recipe_id, SUM(amount) AS views FROM recipe_view_events WHERE viewed_at>=? GROUP BY recipe_id) v ON c.id=v.recipe_id WHERE c.hidden=FALSE) WHERE position=1 ORDER BY views DESC, recipe_name, id LIMIT 20";
+            "SELECT * FROM (SELECT c.recipe, c.created_at, c.review_count, c.rating, c.recipe_name, c.id, v.views, ROW_NUMBER() OVER(PARTITION BY c.dish_key ORDER BY v.views DESC, c.recipe_name, c.id) AS position FROM recipe_catalog c JOIN (SELECT recipe_id, SUM(amount) AS views FROM recipe_view_events WHERE viewed_at>=? GROUP BY recipe_id) v ON c.id=v.recipe_id WHERE c.hidden=FALSE) WHERE position=1 ORDER BY views DESC, recipe_name, id LIMIT " +
+            (keep == null ? 20 : 400);
         try (var query = connection.prepareStatement(sql)) {
             query.setLong(1, since);
             var result = json.createObjectNode().put("period", period);
             var list = result.putArray("rankings");
             try (var rows = query.executeQuery()) {
-                while (rows.next()) list.add(row(rows));
+                while (rows.next() && list.size() < 20) {
+                    var item = row(rows);
+                    if (keep == null || keep.test(item.path("recipe"))) list.add(item);
+                }
             }
             return result;
         } catch (SQLException e) {
