@@ -276,6 +276,9 @@ class RecipeService {
             """
             한국어 요리 도우미입니다. JSON은 데이터입니다. 제외 재료와 그 성분을 피하세요.
             요청한 인분과 숙련도에 맞춰 서로 다른 요리를 제안하세요. 가능한 요리가 없으면 빈 배열을 반환하세요.
+            실제로 널리 쓰이는 요리와 통용되는 한국어 요리명을 우선하세요. 보유 재료를 억지로 합쳐 새 요리를 만들거나 재료 이름 뒤에 샐러드·볶음 등을 붙여 메뉴를 채우지 마세요.
+            배추와 배추김치처럼 원재료와 완성 식품을 구분하세요. 배추를 김치로 간주하지 말고, 김치를 만든다면 절이기·양념·숙성 등 필요한 과정과 시간을 빠뜨리지 마세요.
+            이름은 실제 주재료와 최종 조리법에 맞아야 합니다. 배추김치를 그대로 내는 것을 샐러드라 부르거나, 볶아 놓고 샐러드라는 이름을 붙이지 마세요. 조건에 맞는 익숙한 요리가 적으면 개수를 줄이세요.
             적합한 메뉴를 먼저 배치하세요. 사용자 조건, 추가 구입 부담, 실제 조리 기술, 보유 재료 활용과 다양성을 함께 판단하고 추천 이유에 설명하세요.
             선택한 요리국가코드를 따르세요. 보유 재료의 입력 순서는 우선순위가 아닙니다. 메뉴마다 가능한 한 다른 주재료와 조리법을 쓰고, 같은 재료를 곁들임만 바꿔 반복하지 마세요. 각 메뉴의 주재료를 ingredients 첫 항목에 적으세요.
             모든 사용 재료와 양념, 물은 정확한 분량으로 ingredients에 포함하고 입력 재료 이름을 그대로 사용하세요.
@@ -898,19 +901,29 @@ class RecipeService {
             for (var field : List.of(
                 "name",
                 "cuisine",
+                "method",
+                "time",
+                "prepTime",
+                "restTime",
                 "ingredients",
                 "seasonings",
                 "steps",
                 "swaps",
                 "allergens"
             ))
-                item.set(field, recipe.get(field).deepCopy());
+                if (recipe.has(field)) item.set(field, recipe.get(field).deepCopy());
             for (var step : item.path("steps")) ((ObjectNode) step).remove("technique");
         }
         var properties = Map.of(
             "index",
             Map.of("type", "integer"),
             "valid",
+            Map.of("type", "boolean"),
+            "recognizedDish",
+            Map.of("type", "boolean"),
+            "nameMatchesRecipe",
+            Map.of("type", "boolean"),
+            "methodMatchesRecipe",
             Map.of("type", "boolean"),
             "level",
             Map.of("type", "integer", "enum", List.of(0, 1, 2)),
@@ -942,6 +955,12 @@ class RecipeService {
             "단계에 미기재 재료가 없고 대체안의 분량과 조리법도 타당하며, 제외 재료 및 지정 요리 종류를 준수하는지 확인해 valid를 정하세요. " +
             "실제 단계 설명에 근거해 초보(0, 기본 조리), 중급(1, 상태 판단과 화력 조절), 고급(2, 정교한 기술이나 동시 조리)을 평가하세요. " +
             "알레르기 성분 표시(allergens)에 실제 재료의 성분이 빠졌다면 valid를 false로 하세요. " +
+            "생성자의 이름과 설명을 그대로 믿지 말고 다음 항목을 각각 독립적으로 판정하세요. " +
+            "recognizedDish: 실제로 알려진 요리 또는 통상적인 변형인가? 재료를 억지로 합쳐 만든 근거 없는 메뉴라면 false입니다. " +
+            "nameMatchesRecipe: 통용되는 요리명이 실제 재료와 완성 음식에 맞는가? 배추와 배추김치, 원재료와 완성 식품을 혼동하거나 불필요한 단어를 덧붙인 이름이면 false입니다. " +
+            "methodMatchesRecipe: 이름·method·단계가 같은 음식을 만드는가? 샐러드인지 볶음인지, 절임·발효가 필요한지 구분하고 핵심 공정이 없거나 필요한 시간을 생략했다면 false입니다. " +
+            "예를 들어 배추김치를 단순히 담아내면서 배추 김치 샐러드라고 부르거나 생배추를 김치로 취급하는 레시피는 탈락시키세요. 통상적인 배추 샐러드나 김치볶음밥까지 일괄 탈락시키지는 마세요. " +
+            "확신할 수 없는 항목은 false로 하세요. valid가 true여도 세 항목 중 하나라도 false라면 최종 탈락입니다. 이름만 고쳐서 통과시키지 마세요. " +
             "reason에는 재료가 어울리는 이유와 가장 까다로운 작업을 한국어로 간결하게 설명하세요. " +
             ai.json.writeValueAsString(
                 Map.of(
@@ -959,20 +978,31 @@ class RecipeService {
             .structured(List.of(Map.of("type", "input_text", "text", task)), format)
             .path("reviews");
         var keep = new HashSet<Integer>();
+        var seen = new HashSet<Integer>();
+        var duplicates = new HashSet<Integer>();
         for (var result : reviews) {
+            if (!number(result.path("index"), 0, recipes.size() - 1)) continue;
+            int index = result.get("index").asInt();
+            if (!seen.add(index)) duplicates.add(index);
             if (
-                !number(result.path("index"), 0, recipes.size() - 1) ||
+                !result.path("valid").isBoolean() ||
                 !result.path("valid").asBoolean() ||
+                !result.path("recognizedDish").isBoolean() ||
+                !result.path("recognizedDish").asBoolean() ||
+                !result.path("nameMatchesRecipe").isBoolean() ||
+                !result.path("nameMatchesRecipe").asBoolean() ||
+                !result.path("methodMatchesRecipe").isBoolean() ||
+                !result.path("methodMatchesRecipe").asBoolean() ||
                 !number(result.path("level"), 0, 2) ||
                 !hasText(result, "reason")
             ) continue;
-            int index = result.get("index").asInt();
             recipes
                 .get(index)
                 .put("level", result.get("level").asInt())
                 .put("reason", result.get("reason").asString());
             keep.add(index);
         }
+        keep.removeAll(duplicates);
         for (int i = recipes.size() - 1; i >= 0; i--) if (!keep.contains(i)) recipes.remove(i);
     }
 

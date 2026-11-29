@@ -96,6 +96,9 @@ const provider = http.createServer(async (req, res) => {
       reviews: (context.recipes || []).map((_, index) => ({
         index,
         valid: true,
+        recognizedDish: true,
+        nameMatchesRecipe: true,
+        methodMatchesRecipe: true,
         level: 0,
         reason: 'E2E 독립 검토를 통과했어요.',
       })),

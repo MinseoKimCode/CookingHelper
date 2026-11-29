@@ -11,7 +11,17 @@ let server,
   base,
   storage,
   output = '';
-const fixture = { fail: false, reject: false, requests: [], youtube: [], watch: 0, delay: 0 };
+const fixture = {
+  fail: false,
+  reject: false,
+  requests: [],
+  youtube: [],
+  watch: 0,
+  delay: 0,
+  reviewOverride: {},
+  duplicateReview: false,
+  candidates: null,
+};
 function embeddedJson(text) {
   const start = text.indexOf('{');
   for (let end = text.length; end > start; end--) {
@@ -165,10 +175,15 @@ before(async () => {
         reviews: context.recipes.map((r, index) => ({
           index,
           valid: !fixture.reject,
+          recognizedDish: true,
+          nameMatchesRecipe: true,
+          methodMatchesRecipe: true,
           level: 0,
           reason: 'AI 독립 검토를 통과한 설명이에요.',
+          ...fixture.reviewOverride,
         })),
       };
+      if (fixture.duplicateReview) result.reviews.push({ ...result.reviews[0], valid: false });
     } else if (schema.properties.recipes) {
       const context = embeddedJson(content[0].text);
       const settings = context['설정'] || { servings: 2 };
@@ -232,6 +247,7 @@ before(async () => {
         title: 'AI 길라잡이 답변',
         message: '현재 조리 단계의 불 세기와 익힘 상태를 확인해주세요.',
       };
+    if (schema.properties.recipes && fixture.candidates) result.recipes = fixture.candidates;
     res.setHeader('Content-Type', 'application/json');
     res.end(
       JSON.stringify({
@@ -338,6 +354,75 @@ test('menu browsing calls AI generation and independent review, preserving AI or
   assert.ok(result.recipes.every((r) => r.source === 'ai' && r.id.startsWith('ai-')));
   assert.equal(fixture.requests.length - before, 2);
 });
+test('dish identity checks reject invented names before returning or storing recipes', async () => {
+  fixture.candidates = [candidate('배추 김치 샐러드', [['김치', 100, 'g']], 10, 2, 'korean')];
+  try {
+    for (const reviewOverride of [
+      { recognizedDish: false },
+      { nameMatchesRecipe: false },
+      { methodMatchesRecipe: false },
+      { recognizedDish: undefined },
+      { nameMatchesRecipe: 'true' },
+      { methodMatchesRecipe: null },
+    ]) {
+      fixture.reviewOverride = reviewOverride;
+      const response = await recommend();
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).recipes, [], JSON.stringify(reviewOverride));
+    }
+    const catalog = await (
+      await fetch(base + '/api/recipes?q=' + encodeURIComponent('배추 김치 샐러드'))
+    ).json();
+    assert.equal(catalog.total, 0);
+    const generation = fixture.requests.findLast((r) => r.text.format.schema.properties.recipes);
+    assert.match(generation.input[0].content[0].text, /통용되는 한국어 요리명/);
+    const review = fixture.requests.findLast((r) => r.text.format.schema.properties.reviews);
+    assert.match(review.input[0].content[0].text, /배추와 배추김치/);
+    assert.equal(embeddedJson(review.input[0].content[0].text).recipes[0].method, '볶음');
+  } finally {
+    fixture.candidates = null;
+    fixture.reviewOverride = {};
+  }
+});
+
+test('ordinary kimchi and cabbage dishes can pass all identity checks', async () => {
+  fixture.candidates = [
+    candidate(
+      '김치볶음밥',
+      [
+        ['김치', 100, 'g'],
+        ['밥', 200, 'g'],
+      ],
+      10,
+      2,
+      'korean',
+    ),
+    candidate('배추 샐러드', [['배추', 100, 'g']], 10, 2, 'korean', { method: '샐러드' }),
+  ];
+  try {
+    const result = await (await recommend()).json();
+    assert.deepEqual(
+      result.recipes.map((r) => r.name),
+      ['김치볶음밥', '배추 샐러드'],
+    );
+  } finally {
+    fixture.candidates = null;
+  }
+});
+
+test('conflicting duplicate reviews cannot approve a recipe', async () => {
+  fixture.duplicateReview = true;
+  try {
+    const result = await (await recommend()).json();
+    assert.deepEqual(
+      result.recipes.map((r) => r.name),
+      ['AI 시험 두부 요리'],
+    );
+  } finally {
+    fixture.duplicateReview = false;
+  }
+});
+
 test('AI nutrition is kept only when it adds up to the calories and names real ingredients', async () => {
   const [egg, tofu] = (await (await recommend()).json()).recipes;
   assert.deepEqual(egg.nutrition, { carbs: 12, protein: 14, fat: 24, sodium: 520 });
