@@ -582,7 +582,7 @@ function RecipesScreenContent({
         <Section
           detail={
             app.results.length
-              ? `냉장고 재료로 한끼 AI가 고르고 검토했어요 · ${app.resultSettings.servings}인분`
+              ? `${app.resultMode === 'stored' ? '공공데이터·기본·등록 레시피에서 찾았어요' : '냉장고 재료로 한끼 AI가 고르고 검토했어요'} · ${app.resultSettings.servings}인분`
               : undefined
           }
         >
@@ -600,7 +600,12 @@ function RecipesScreenContent({
         </Section>
         {app.results.length > 0 && (
           <Button large secondary busy={app.searching} onPress={() => void app.recommend(true)}>
-            새 메뉴 더 추천받기
+            {app.resultMode === 'stored' ? '등록 레시피 더 찾기' : '새 메뉴 더 추천받기'}
+          </Button>
+        )}
+        {app.resultMode === 'stored' && (
+          <Button ghost busy={app.searching} onPress={() => void app.recommend(false, '', 'ai')}>
+            AI로 새 레시피 제안받기
           </Button>
         )}
       </LayoutScrollView>

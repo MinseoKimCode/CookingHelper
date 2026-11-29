@@ -236,7 +236,9 @@ export function PantryScreen() {
           </Button>
           {searching && (
             <View style={[ui.row, { justifyContent: 'space-between' }]}>
-              <Text style={[ui.muted, { flex: 1 }]}>메뉴를 만들고 검토하고 있어요…</Text>
+              <Text style={[ui.muted, { flex: 1 }]}>
+                등록 레시피에서 재료와 조건을 비교하고 있어요…
+              </Text>
               <Button small ghost onPress={cancelSearch}>
                 취소
               </Button>
@@ -398,8 +400,8 @@ export function PantryScreen() {
       </View>
       {aiEnabled === false && (
         <Text style={ui.muted}>
-          메뉴 추천·사진 인식·AI 질문에는 서버의 OpenAI API 연결이 필요해요. 저장한 요리와 기본 사용
-          안내는 계속 볼 수 있어요.
+          공공데이터와 등록 레시피의 맞춤 검색은 사용할 수 있어요. AI 새 메뉴 제안·사진 인식·AI
+          질문에는 서버의 OpenAI API 연결이 필요해요.
         </Text>
       )}
     </LayoutScrollView>

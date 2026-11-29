@@ -113,6 +113,10 @@ docs/                       실행/시연 · 구조 · 전환 현황
 식품의약품안전처 [조리식품의 레시피 DB(COOKRCP01)](https://www.foodsafetykorea.go.kr/api/openApiInfo.do?svc_no=COOKRCP01)를
 한끼 레시피 형식으로 바꿔 기본 레시피와 함께 둘러보기·추천·랭킹에 넣습니다. AI 호출은 없습니다.
 
+‘이 재료로 맞춤 레시피 찾기’는 `/api/recipes/match`에서 공공데이터·기본·등록 레시피 전체를 검색합니다.
+식단·알레르기·숙련도·추가 재료 허용 개수를 적용하고, 부족한 재료가 적은 순서로 보여줍니다.
+공공데이터 결과에는 식약처 출처를 표시하며, AI로 새 요리를 제안받는 기능은 결과 화면의 별도 버튼입니다.
+
 1. 식품안전나라에서 오픈API 인증키를 받아 `.env`에 `FOODSAFETY_API_KEY=...`를 넣습니다.
 2. `node scripts/import-cookrcp.mjs` → `src/main/resources/public-recipes.json`이 만들어집니다.
 3. 서버를 다시 켜면 카탈로그에 추가되고, 레시피 사진 아래에 출처가 표시됩니다.

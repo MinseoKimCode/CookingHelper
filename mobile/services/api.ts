@@ -160,7 +160,7 @@ export const api = {
   recommend: (
     settings: Settings,
     options: {
-      mode: 'ai' | 'catalog';
+      mode: 'ai' | 'catalog' | 'stored';
       cuisine: Cuisine;
       filter: Filter;
       more?: boolean;
@@ -173,7 +173,7 @@ export const api = {
     signal?: AbortSignal,
   ) =>
     request<Recommendation>(
-      '/api/recommend',
+      options.mode === 'stored' ? '/api/recipes/match' : '/api/recommend',
       {
         ...settings,
         shopping: undefined,

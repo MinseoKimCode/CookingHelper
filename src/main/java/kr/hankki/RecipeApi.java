@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** HTTP boundary; generation, validation and video conversion live in RecipeService. */
 @RestController
@@ -43,6 +44,12 @@ class RecipeApi {
     @PostMapping("/recommend")
     Map<?, ?> recommend(@RequestBody JsonNode body) throws IOException {
         return recipes.recommend(body);
+    }
+
+    @PostMapping("/recipes/match")
+    Map<?, ?> match(@RequestBody JsonNode body) throws IOException {
+        if (!(body instanceof ObjectNode input)) throw RecipeService.bad();
+        return recipes.recommend(input.deepCopy().put("mode", "stored"));
     }
 
     @PostMapping("/explain")

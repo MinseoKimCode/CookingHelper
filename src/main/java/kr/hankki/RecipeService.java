@@ -22,15 +22,18 @@ class RecipeService {
     private final RecipePhotos photos;
     private final RecipeStats stats;
     private final YoutubeApi youtube;
+    private final StoredRecipeSearch storedSearch;
     private final JsonNode schema, names;
 
     RecipeService(
         OpenAi ai,
         RecipePhotos photos,
         RecipeStats stats,
-        YoutubeApi youtube
+        YoutubeApi youtube,
+        StoredRecipeSearch storedSearch
     ) throws IOException {
         this.youtube = youtube;
+        this.storedSearch = storedSearch;
         this.ai = ai;
         this.photos = photos;
         this.stats = stats;
@@ -144,6 +147,17 @@ class RecipeService {
         ) throw bad();
         String query = body.path("query").asString("").trim();
         if (query.length() > 60) throw bad();
+        if ("stored".equals(body.path("mode").asString())) return storedSearch.search(
+            body,
+            owned,
+            pantry,
+            cuisine,
+            diet,
+            priority,
+            servings,
+            extras,
+            count
+        );
         var tastes = new ArrayList<String>();
         for (var name : body.path("tastes"))
             if (

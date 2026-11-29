@@ -277,6 +277,21 @@ final class RecipeIndex {
         }
     }
 
+    List<ObjectNode> recommendationCandidates() throws IOException {
+        var result = new ArrayList<ObjectNode>();
+        try (
+            var query = connection.prepareStatement(
+                "SELECT recipe FROM recipe_catalog WHERE hidden=FALSE ORDER BY id"
+            );
+            var rows = query.executeQuery()
+        ) {
+            while (rows.next()) result.add((ObjectNode) json.readTree(rows.getString(1)));
+            return result;
+        } catch (SQLException e) {
+            throw new IOException(e);
+        }
+    }
+
     Optional<ObjectNode> video(String videoId) throws IOException {
         try (
             var query = connection.prepareStatement(

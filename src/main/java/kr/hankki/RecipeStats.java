@@ -169,6 +169,13 @@ class RecipeStats {
         }
     }
 
+    List<ObjectNode> recommendationCandidates() throws IOException {
+        var store = store();
+        synchronized (store) {
+            return store.recipes().recommendationCandidates();
+        }
+    }
+
     private static String viewer(JsonNode body) {
         String value = body.path("viewer").asString("");
         if (!value.matches(VIEWER)) throw RecipeService.bad();

@@ -74,6 +74,7 @@ export function RecipeCard({
   const { views } = useApp();
   const count = views[recipe.id] || recipe.video?.views || 0;
   const meta = [
+    recipe.source === 'public' ? '식약처' : '',
     `${recipe.time}분`,
     cuisineOptions.find((c) => c.value === recipe.cuisine)?.label,
     recipe.calories ? `${recipe.calories}kcal` : '',

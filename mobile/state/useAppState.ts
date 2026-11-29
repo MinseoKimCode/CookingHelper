@@ -293,7 +293,11 @@ export function useAppState() {
         : [recipe, ...current],
     );
   }
-  async function recommend(more = false, priorityIngredient = '') {
+  async function recommend(
+    more = false,
+    priorityIngredient = '',
+    mode: 'stored' | 'ai' = 'stored',
+  ) {
     const input = more ? resultSettings : { ...settings, priorityIngredient };
     if (!input.ingredients.length) {
       setNotice('재료를 하나 이상 입력해주세요.');
@@ -315,7 +319,7 @@ export function useAppState() {
       const result = await api.recommend(
         input,
         {
-          mode: 'ai',
+          mode: more ? (resultMode === 'stored' ? 'stored' : 'ai') : mode,
           cuisine: input.cuisine,
           filter: 'all',
           more,
