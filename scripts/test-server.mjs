@@ -17,6 +17,7 @@ export async function startTestServer(storage, extra = []) {
     `--MODERATION_STORAGE=${join(storage, 'moderation')}`,
     `--RECIPE_PHOTO_STORAGE=${join(storage, 'photos')}`,
     '--STARTER_RECIPES=false',
+    '--PUBLIC_RECIPES=false',
   ];
   // Spring joins repeated options, so an override must replace its default.
   const key = (arg) => arg.split('=')[0];

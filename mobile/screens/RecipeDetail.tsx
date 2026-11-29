@@ -32,6 +32,8 @@ import { cuisineOptions, levelLabels, type Ingredient, type Recipe } from '../ty
 
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 function amountText(item: Ingredient, metric: boolean) {
+  // Imported public recipes say "참깨 약간": no number to show or scale.
+  if (item.unit === '약간') return '약간';
   const value = metric
     ? convertUnit(item.amount, item.unit)
     : { amount: item.amount, unit: item.unit };
@@ -623,9 +625,11 @@ export function RecipeDetail({
             <Text style={[ui.muted, { fontSize: 12 }]}>
               {recipe.video
                 ? `영상 썸네일 · ${recipe.video.channel}`
-                : recipe.photo.generated
-                  ? '조리 예시 · AI 생성 이미지'
-                  : `조리 예시 · ${recipe.photo.author || ''} · ${recipe.photo.license || ''}`}
+                : recipe.source === 'public'
+                  ? '사진·레시피 출처: 식품의약품안전처 조리식품의 레시피 DB'
+                  : recipe.photo.generated
+                    ? '조리 예시 · AI 생성 이미지'
+                    : `조리 예시 · ${recipe.photo.author || ''} · ${recipe.photo.license || ''}`}
             </Text>
             {imageError && (
               <Pressable

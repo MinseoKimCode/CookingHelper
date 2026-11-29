@@ -454,6 +454,17 @@ test('one ingredient plus pantry seasonings is not over the extra-ingredient lim
   }
 });
 
+test('allergens the reviewer finds are added to the label instead of rejecting the recipe', async () => {
+  // 김치 holds 젓갈: a label without 새우 used to fail review and video recipes came back empty.
+  fixture.reviewOverride = { allergens: ['새우', '난류', '없는성분'] };
+  try {
+    const [egg] = (await (await recommend()).json()).recipes;
+    assert.deepEqual(egg.allergens, ['난류', '토마토', '새우']);
+  } finally {
+    fixture.reviewOverride = {};
+  }
+});
+
 test('conflicting duplicate reviews cannot approve a recipe', async () => {
   fixture.duplicateReview = true;
   try {

@@ -36,6 +36,7 @@ class StarterRecipes implements InitializingBean {
     private final RecipePhotos photos;
     private final OpenAi ai;
     private final boolean enabled;
+    private final boolean publicRecipes;
     private final List<UUID> photoIds = new ArrayList<>();
 
     StarterRecipes(
@@ -43,13 +44,16 @@ class StarterRecipes implements InitializingBean {
         RecipeStats stats,
         RecipePhotos photos,
         OpenAi ai,
-        @Value("${STARTER_RECIPES:true}") boolean enabled
+        @Value("${STARTER_RECIPES:true}") boolean enabled,
+        // PUBLIC_RECIPES=false skips the 식약처 import (tests about the starter set use it).
+        @Value("${PUBLIC_RECIPES:true}") boolean publicRecipes
     ) {
         this.json = json;
         this.stats = stats;
         this.photos = photos;
         this.ai = ai;
         this.enabled = enabled;
+        this.publicRecipes = publicRecipes;
     }
 
     static UUID key(String name) {
@@ -103,6 +107,53 @@ class StarterRecipes implements InitializingBean {
             }
         }
         if (added > 0) log.info("Added {} starter recipes to the catalog", added);
+        if (publicRecipes) seedPublic();
+    }
+
+    /**
+     * Recipes imported from the 식약처 조리식품 레시피 DB (scripts/import-cookrcp.mjs). They carry
+     * their own photo URL; allergens are filled in from ingredient names like AI recipes.
+     */
+    private void seedPublic() throws IOException {
+        var resource = getClass().getResourceAsStream("/public-recipes.json");
+        if (resource == null) return;
+        int added = 0;
+        try (resource) {
+            for (var node : json.readTree(resource)) {
+                var recipe = ((ObjectNode) node).deepCopy();
+                String name = recipe.path("name").asString("");
+                if (name.isBlank()) continue;
+                recipe
+                    .put("id", id(name))
+                    .put("source", "public")
+                    .put("servings", 2)
+                    .put(
+                        "menuKey",
+                        Normalizer.normalize(name, Normalizer.Form.NFKC)
+                            .replaceAll("\\s+", "")
+                            .toLowerCase(Locale.ROOT)
+                    )
+                    .put("matched", 0);
+                var missing = recipe.putArray("missing");
+                for (var ingredient : recipe.path("ingredients")) {
+                    ((ObjectNode) ingredient).put("owned", false);
+                    missing.add(ingredient.path("name").asString());
+                }
+                recipe.putArray("seasonings");
+                recipe.putArray("swaps");
+                recipe.set(
+                    "allergens",
+                    json.valueToTree(
+                        RecipeVocabulary.allergensOf(
+                            recipe.path("ingredients"),
+                            recipe.path("allergens")
+                        )
+                    )
+                );
+                if (stats.seed(recipe)) added++;
+            }
+        }
+        if (added > 0) log.info("Added {} public recipes (식약처) to the catalog", added);
     }
 
     /** Makes missing starter photos one at a time so no visitor waits for a high-quality image. */

@@ -7,6 +7,36 @@ final class RecipeVocabulary {
 
     private RecipeVocabulary() {}
 
+    /**
+     * Labelled allergens for a recipe: the given labels (kept when valid) plus any allergen whose
+     * keyword appears in an ingredient name. Over-warning is the safe side.
+     */
+    static List<String> allergensOf(
+        tools.jackson.databind.JsonNode ingredients,
+        Iterable<tools.jackson.databind.JsonNode> labels
+    ) {
+        var result = new ArrayList<String>();
+        for (var label : labels)
+            if (
+                ALLERGENS.contains(label.asString("")) && !result.contains(label.asString())
+            ) result.add(label.asString());
+        for (var item : ingredients) {
+            String name = item.path("name").asString("").replace(" ", "");
+            for (var entry : ALLERGEN_KEYWORDS.entrySet()) {
+                boolean hit = entry
+                    .getValue()
+                    .stream()
+                    .anyMatch(word ->
+                        word.startsWith("=")
+                            ? name.equals(word.substring(1)) || name.endsWith(word.substring(1))
+                            : name.contains(word)
+                    );
+                if (hit && !result.contains(entry.getKey())) result.add(entry.getKey());
+            }
+        }
+        return result;
+    }
+
     static final Set<String> CUISINES = Set.of(
         "korean",
         "chinese",
