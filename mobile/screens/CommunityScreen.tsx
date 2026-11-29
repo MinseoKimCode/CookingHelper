@@ -1,9 +1,9 @@
 import { communityReceipt } from '../communityReceipt';
 import { CommunityActions } from '../components/CommunityActions';
 import { loadOwnership, rememberOwnership } from '../services/ownership';
-import { LayoutScrollView } from '../components/LayoutScrollView';
+import { DesktopLayout, LayoutScrollView, PhoneFrame } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { Button, Empty, Field, Sheet } from '../components/ui';
 import { useApp } from '../state/AppProvider';
@@ -244,6 +244,10 @@ function CommunityScreenContent() {
       if (mounted.current) setCommentBusy(false);
     }
   }
+  // PC page (not the forced phone frame): the feed goes to two columns.
+  const wideLayout = useContext(DesktopLayout);
+  const phoneFrame = useContext(PhoneFrame);
+  const desktop = wideLayout && phoneFrame === null;
   /** `compact` for the feed: a light icon+count action instead of a full-size filled button on every post. */
   function likeButton(post: Post, compact = false) {
     return (
@@ -297,52 +301,58 @@ function CommunityScreenContent() {
             message="완성한 요리 사진이나 나만의 팁을 남겨보세요."
           />
         )}
-        {posts.map((post) => (
-          <View key={post.id} style={ui.card}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${post.title} 게시글 보기`}
-              onPress={() => void open(post.id)}
-              style={{ gap: 12 }}
-            >
-              {post.image && (
-                <Image
-                  source={{ uri: assetUrl(post.image) }}
-                  style={{
-                    height: 190,
-                    width: '100%',
-                    borderRadius: 14,
-                    backgroundColor: colors.light,
-                  }}
-                  resizeMode="cover"
-                />
-              )}
-              <Text style={ui.heading}>{post.title}</Text>
-              <Text numberOfLines={3} style={ui.text}>
-                {post.content}
-              </Text>
-              <Text style={ui.muted}>
-                {post.author} · {new Date(post.createdAt).toLocaleDateString('ko-KR')}
-              </Text>
-            </Pressable>
+        {/* Two columns on PC so posts are cards, not page-wide banners. */}
+        <View style={desktop ? { flexDirection: 'row', flexWrap: 'wrap', gap: 12 } : { gap: 12 }}>
+          {posts.map((post) => (
             <View
-              style={{
-                flexDirection: 'row',
-                gap: 4,
-                marginTop: -4,
-                marginLeft: -6,
-              }}
+              key={post.id}
+              style={[ui.card, desktop && { width: '48.9%', justifyContent: 'space-between' }]}
             >
-              {likeButton(post, true)}
-              <Button
-                small
-                ghost
-                icon="chatbubble-outline"
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${post.title} 게시글 보기`}
                 onPress={() => void open(post.id)}
-              >{`댓글 ${post.commentCount}`}</Button>
+                style={{ gap: 12 }}
+              >
+                {post.image && (
+                  <Image
+                    source={{ uri: assetUrl(post.image) }}
+                    style={{
+                      height: 190,
+                      width: '100%',
+                      borderRadius: 14,
+                      backgroundColor: colors.light,
+                    }}
+                    resizeMode="cover"
+                  />
+                )}
+                <Text style={ui.heading}>{post.title}</Text>
+                <Text numberOfLines={3} style={ui.text}>
+                  {post.content}
+                </Text>
+                <Text style={ui.muted}>
+                  {post.author} · {new Date(post.createdAt).toLocaleDateString('ko-KR')}
+                </Text>
+              </Pressable>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: 4,
+                  marginTop: -4,
+                  marginLeft: -6,
+                }}
+              >
+                {likeButton(post, true)}
+                <Button
+                  small
+                  ghost
+                  icon="chatbubble-outline"
+                  onPress={() => void open(post.id)}
+                >{`댓글 ${post.commentCount}`}</Button>
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
         {cursor && (
           <Button secondary busy={loading} onPress={() => void load(true)}>
             이야기 더 보기

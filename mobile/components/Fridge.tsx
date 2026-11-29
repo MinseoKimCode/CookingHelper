@@ -279,6 +279,8 @@ const s = StyleSheet.create({
   // Four per row on a phone: 4 × 23% + 3 gaps fits the shelf.
   tile: {
     width: '23%',
+    // On the wider PC page, more tiles per row instead of stretched tiles.
+    maxWidth: 96,
     alignItems: 'center',
     paddingTop: 8,
     paddingBottom: 6,

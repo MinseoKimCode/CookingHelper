@@ -266,7 +266,8 @@ function Main() {
               />
             </View>
           )}
-          {!app.guideModalOpen && !grid && !app.guideDocked && <GuideCard />}
+          {/* Same compact guide bar on every screen size; PC no longer gives it a side column. */}
+          {!app.guideModalOpen && !app.guideDocked && <GuideCard />}
           <KeyboardAvoidingView
             style={{ flex: 1 }}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -282,11 +283,6 @@ function Main() {
                 {app.tab === 'kitchen' && <KitchenScreen />}
                 {app.tab === 'community' && <CommunityScreen />}
               </View>
-              {grid && !app.guideModalOpen && (
-                <View style={{ width: '26%', maxWidth: 340, paddingTop: 16, paddingRight: 16 }}>
-                  <GuideCard variant="panel" />
-                </View>
-              )}
               {!wide && navigation}
             </View>
           </KeyboardAvoidingView>
