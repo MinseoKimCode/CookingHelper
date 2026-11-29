@@ -1,5 +1,5 @@
 import type { BackupData } from '../backup';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { deduct, restore } from '../inventory';
 import { api, setDietProfile } from '../services/api';
@@ -10,8 +10,12 @@ import { resolveGuide, type GuideActivity, type GuideMessage } from '../guide';
 
 export function useAppState() {
   const [settings, setSettings] = useState<Settings>(defaultSettings);
-  // Set during render (not in an effect): screens fetch in their own effects, which run first.
-  setDietProfile(settings.diet, settings.excluded);
+  // A layout effect: React runs every layout effect before any passive effect, so the profile is
+  // in place before screens fetch in their own (child, therefore earlier-running) useEffects.
+  useLayoutEffect(
+    () => setDietProfile(settings.diet, settings.excluded),
+    [settings.diet, settings.excluded],
+  );
   const [saved, setSaved] = useState<Recipe[]>([]);
   const [logs, setLogs] = useState<CookLog[]>([]);
   const [views, setViews] = useState<Record<string, number>>({});

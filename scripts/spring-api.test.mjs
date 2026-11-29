@@ -410,6 +410,50 @@ test('ordinary kimchi and cabbage dishes can pass all identity checks', async ()
   }
 });
 
+test('one ingredient plus pantry seasonings is not over the extra-ingredient limit', async () => {
+  // The app starts every user with basic seasonings in the pantry, so with only 감자 the dish
+  // needs one real purchase (양파) and passes a limit of 2. Seasonings outside the pantry still
+  // count as purchases.
+  fixture.candidates = [
+    candidate(
+      '감자볶음',
+      [
+        ['감자', 2, '개'],
+        ['양파', 0.5, '개'],
+        ['식용유', 1, '큰술'],
+        ['소금', 0.3, '작은술'],
+        ['간장', 1, '큰술'],
+        ['설탕', 0.5, '큰술'],
+      ],
+      15,
+      2,
+      'korean',
+    ),
+  ];
+  try {
+    const result = await (
+      await recommend({
+        mode: 'ai',
+        ingredients: ['감자'],
+        pantry: ['식용유', '소금', '간장', '설탕'],
+        maxExtraIngredients: 2,
+      })
+    ).json();
+    assert.deepEqual(
+      result.recipes.map((r) => r.name),
+      ['감자볶음'],
+    );
+    const [dish] = result.recipes;
+    assert.deepEqual(dish.missing, ['양파']);
+    assert.deepEqual(
+      dish.seasonings.map((s) => s.name),
+      ['식용유', '소금', '간장', '설탕'],
+    );
+  } finally {
+    fixture.candidates = null;
+  }
+});
+
 test('conflicting duplicate reviews cannot approve a recipe', async () => {
   fixture.duplicateReview = true;
   try {
@@ -842,7 +886,8 @@ test('AI quota is shared across routes and ignores spoofed forwarded addresses',
     response = await fetch(base + '/api/explain', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '192.0.2.' + i },
-      body: '{}',
+      // A valid body: rejected input (400) is refunded and never exhausts the quota.
+      body: JSON.stringify({ name: '감자볶음', reason: '감자가 있어요' }),
     });
     if (response.status === 429) break;
   }

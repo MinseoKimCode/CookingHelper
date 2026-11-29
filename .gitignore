@@ -26,9 +26,12 @@ services/yolo/.config/
 __pycache__/
 *.pyc
 
-# Cached Azure voice clips
+# Cached edge-tts voice clips
 .tts-cache/
 
 # Playwright browser test output
 test-results/
 playwright-report/
+
+# Presentation decks are kept outside the repository (large binaries).
+*.pptx

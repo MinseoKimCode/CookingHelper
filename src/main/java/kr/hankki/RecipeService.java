@@ -1,7 +1,11 @@
 package kr.hankki;
 
+import static kr.hankki.RecipeVocabulary.*;
+
 import java.io.IOException;
 import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,138 +16,13 @@ import tools.jackson.databind.node.ObjectNode;
 @Service
 class RecipeService {
 
+    private static final Logger log = LoggerFactory.getLogger(RecipeService.class);
+
     private final OpenAi ai;
     private final RecipePhotos photos;
     private final RecipeStats stats;
     private final YoutubeApi youtube;
     private final JsonNode schema, names;
-    static final Set<String> CUISINES = Set.of(
-        "korean",
-        "chinese",
-        "japanese",
-        "western",
-        "asian",
-        "snack",
-        "fusion",
-        "dessert",
-        "other"
-    );
-    static final Set<String> ALLERGENS = Set.of(
-        "난류",
-        "우유",
-        "메밀",
-        "땅콩",
-        "대두",
-        "밀",
-        "고등어",
-        "게",
-        "새우",
-        "돼지고기",
-        "복숭아",
-        "토마토",
-        "아황산류",
-        "호두",
-        "닭고기",
-        "쇠고기",
-        "오징어",
-        "조개류",
-        "잣"
-    );
-    // Ingredient keywords for Korean labelled allergens; "=" means the name must equal or end with the word.
-    static final Map<String, List<String>> ALLERGEN_KEYWORDS = Map.ofEntries(
-        Map.entry("난류", List.of("달걀", "계란", "메추리알", "마요네즈")),
-        Map.entry(
-            "우유",
-            List.of(
-                "우유",
-                "버터",
-                "치즈",
-                "생크림",
-                "휘핑크림",
-                "요거트",
-                "요구르트",
-                "연유",
-                "분유"
-            )
-        ),
-        Map.entry("메밀", List.of("메밀")),
-        Map.entry("땅콩", List.of("땅콩")),
-        Map.entry(
-            "대두",
-            List.of(
-                "대두",
-                "콩",
-                "두부",
-                "간장",
-                "된장",
-                "고추장",
-                "쌈장",
-                "춘장",
-                "청국장",
-                "두유",
-                "유부",
-                "굴소스",
-                "미소"
-            )
-        ),
-        Map.entry(
-            "밀",
-            List.of(
-                "밀",
-                "간장",
-                "된장",
-                "고추장",
-                "춘장",
-                "부침가루",
-                "튀김가루",
-                "빵가루",
-                "면",
-                "국수",
-                "파스타",
-                "스파게티",
-                "떡볶이떡",
-                "빵",
-                "만두",
-                "또띠아",
-                "카레"
-            )
-        ),
-        Map.entry("고등어", List.of("고등어")),
-        Map.entry("게", List.of("=게", "꽃게", "게살", "게맛살")),
-        Map.entry("새우", List.of("새우")),
-        Map.entry(
-            "돼지고기",
-            List.of("돼지", "삼겹살", "목살", "베이컨", "햄", "소시지", "스팸", "족발")
-        ),
-        Map.entry("복숭아", List.of("복숭아")),
-        Map.entry("토마토", List.of("토마토", "케첩")),
-        Map.entry("아황산류", List.of("와인", "건포도", "말린 과일")),
-        Map.entry("호두", List.of("호두")),
-        Map.entry("닭고기", List.of("닭")),
-        Map.entry("쇠고기", List.of("소고기", "쇠고기", "차돌", "우삼겹", "사골")),
-        Map.entry("오징어", List.of("오징어")),
-        Map.entry(
-            "조개류",
-            List.of("조개", "바지락", "홍합", "전복", "굴", "가리비", "꼬막", "재첩", "키조개")
-        ),
-        Map.entry("잣", List.of("잣"))
-    );
-    static final Set<String> DIET_TAGS = Set.of("채식", "비건", "저칼로리", "고단백", "글루텐프리");
-    // Typical Korean seasonal produce by month, used for the "제철 레시피" lineup.
-    static final List<String> SEASONAL = List.of(
-        "시금치, 꼬막, 굴, 귤, 우엉",
-        "냉이, 달래, 시금치, 바지락, 딸기",
-        "냉이, 쑥, 달래, 주꾸미, 미나리",
-        "두릅, 쑥, 바지락, 참나물, 키조개",
-        "아스파라거스, 완두콩, 매실, 마늘종, 오징어",
-        "감자, 애호박, 오이, 매실, 전복",
-        "옥수수, 감자, 가지, 토마토, 복숭아",
-        "옥수수, 가지, 오이, 깻잎, 전복",
-        "버섯, 고구마, 전어, 대하, 배",
-        "고구마, 버섯, 꽃게, 연근, 사과",
-        "배추, 무, 굴, 연근, 우엉",
-        "무, 배추, 굴, 꼬막, 대구"
-    );
 
     RecipeService(
         OpenAi ai,
@@ -278,7 +157,7 @@ class RecipeService {
             요청한 인분과 숙련도에 맞춰 서로 다른 요리를 제안하세요. 가능한 요리가 없으면 빈 배열을 반환하세요.
             실제로 널리 쓰이는 요리와 통용되는 한국어 요리명을 우선하세요. 보유 재료를 억지로 합쳐 새 요리를 만들거나 재료 이름 뒤에 샐러드·볶음 등을 붙여 메뉴를 채우지 마세요.
             배추와 배추김치처럼 원재료와 완성 식품을 구분하세요. 배추를 김치로 간주하지 말고, 김치를 만든다면 절이기·양념·숙성 등 필요한 과정과 시간을 빠뜨리지 마세요.
-            이름은 실제 주재료와 최종 조리법에 맞아야 합니다. 배추김치를 그대로 내는 것을 샐러드라 부르거나, 볶아 놓고 샐러드라는 이름을 붙이지 마세요. 조건에 맞는 익숙한 요리가 적으면 개수를 줄이세요.
+            이름은 실제 주재료와 최종 조리법에 맞아야 합니다. 배추김치를 그대로 내는 것을 샐러드라 부르거나, 볶아 놓고 샐러드라는 이름을 붙이지 마세요. 조건에 맞는 익숙한 요리가 정말 없을 때만 개수를 줄이세요.
             적합한 메뉴를 먼저 배치하세요. 사용자 조건, 추가 구입 부담, 실제 조리 기술, 보유 재료 활용과 다양성을 함께 판단하고 추천 이유에 설명하세요.
             선택한 요리국가코드를 따르세요. 보유 재료의 입력 순서는 우선순위가 아닙니다. 메뉴마다 가능한 한 다른 주재료와 조리법을 쓰고, 같은 재료를 곁들임만 바꿔 반복하지 마세요. 각 메뉴의 주재료를 ingredients 첫 항목에 적으세요.
             모든 사용 재료와 양념, 물은 정확한 분량으로 ingredients에 포함하고 입력 재료 이름을 그대로 사용하세요.
@@ -286,10 +165,10 @@ class RecipeService {
             """ +
             (browse
                 ? "전체 메뉴 탐색입니다. 보유 재료가 비어 있어도 구할 수 있는 재료로 요리를 제안하세요. 부족한 재료는 서버가 표시합니다."
-                : "보유 재료를 주재료로 삼고, 미보유 재료는 양념까지 포함해 추가구입허용개수 이내로 제한하세요.") +
+                : "보유 재료를 주재료로 삼으세요. pantry의 양념과 물은 집에 있는 것으로 보고, 그 밖의 미보유 재료(다른 양념 포함)는 추가구입허용개수 이내로 제한하세요. 보유 재료가 하나뿐이어도 그 재료가 주인공인 익숙한 요리를 제안하세요.") +
             " 최대 " +
             count +
-            "개를 제안하세요. 최근 메뉴와 조리법이 다른 요리를 우선하고 단순히 이름만 바꾸지 마세요. 더보기에서는 최근 메뉴를 제외하세요. " +
+            "개를 제안하세요. 보유 재료가 한두 가지뿐이어도 그 재료가 주인공인 익숙한 요리를 볶음·조림·국·찌개·전·구이·무침처럼 서로 다른 조리법으로 되도록 이 개수만큼 채우세요. 최근 메뉴와 조리법이 다른 요리를 우선하고 단순히 이름만 바꾸지 마세요. 더보기에서는 최근 메뉴를 제외하세요. " +
             " swaps에는 부족한 재료를 실제 보유 재료나 양념으로 바꿀 수 있는 경우만 original, name, amount, unit, note를 제안하세요. note에 맛과 조리법의 변화 및 사용법을 쓰세요. 제외 재료 및 그 성분은 대체안에서도 피하세요. 적절한 대체안이 없으면 빈 배열로 두세요. " +
             ai.json.writeValueAsString(
                 Map.of(
@@ -389,14 +268,22 @@ class RecipeService {
             if (key.isString() && signatures.size() < 500) signatures.add(key.asString());
         boolean duplicate = false,
             filtered = false;
+        // Why candidates were dropped, logged once per request (also visible in Render logs).
+        var drops = new LinkedHashMap<String, Integer>();
         for (var candidate : candidates) {
             if (!priority.isEmpty()) {
                 boolean usesPriority = false;
                 for (var item : candidate.path("ingredients"))
                     if (priority.equals(item.path("name").asString(""))) usesPriority = true;
-                if (!usesPriority) continue;
+                if (!usesPriority) {
+                    drops.merge("priority", 1, Integer::sum);
+                    continue;
+                }
             }
-            if (!(candidate instanceof ObjectNode recipe) || !validRecipe(recipe)) continue;
+            if (!(candidate instanceof ObjectNode recipe) || !validRecipe(recipe)) {
+                drops.merge("invalid", 1, Integer::sum);
+                continue;
+            }
             int difficulty = 0;
             for (var step : recipe.path("steps")) {
                 int skill = switch (step.path("technique").asString("")) {
@@ -436,11 +323,27 @@ class RecipeService {
                 forbidden ||
                 main.isEmpty() ||
                 (!browse && (main.size() == missing.size() || missing.size() > extras))
-            ) continue;
+            ) {
+                drops.merge(
+                    forbidden
+                        ? "excluded"
+                        : main.isEmpty()
+                          ? "seasonings only"
+                          : missing.size() > extras
+                            ? "too many to buy"
+                            : "no owned",
+                    1,
+                    Integer::sum
+                );
+                continue;
+            }
             if (
                 !Set.of("all", "personal").contains(cuisine) &&
                 !cuisine.equals(recipe.path("cuisine").asString())
-            ) continue;
+            ) {
+                drops.merge("cuisine", 1, Integer::sum);
+                continue;
+            }
             enrich(recipe);
             if (
                 !dietAllowed(recipe, diet) ||
@@ -448,12 +351,16 @@ class RecipeService {
                     (!recipe.has("cost") || recipe.path("cost").asInt() > 10000))
             ) {
                 filtered = true;
+                drops.merge("diet", 1, Integer::sum);
                 continue;
             }
             boolean allergic = false;
             for (var allergen : recipe.path("allergens"))
                 if (blocked.contains(allergen.asString())) allergic = true;
-            if (allergic) continue;
+            if (allergic) {
+                drops.merge("allergen", 1, Integer::sum);
+                continue;
+            }
             if (
                 ("quick".equals(filter) && recipe.path("time").asInt() > 20) ||
                 ("ten".equals(filter) && recipe.path("time").asInt() > 10) ||
@@ -464,11 +371,13 @@ class RecipeService {
                 ("ready".equals(filter) && !missing.isEmpty())
             ) {
                 filtered = true;
+                drops.merge("filter", 1, Integer::sum);
                 continue;
             }
             String signature = menuKey(recipe.path("name").asString());
-            if (!seen.add(menuKey(recipe.path("name").asString())) || !signatures.add(signature)) {
+            if (!seen.add(signature) || !signatures.add(signature)) {
                 duplicate = true;
+                drops.merge("duplicate", 1, Integer::sum);
                 continue;
             }
             recipe.put("menuKey", signature);
@@ -510,7 +419,17 @@ class RecipeService {
             recipes.add(recipe);
             if (recipes.size() == count) break;
         }
+        int beforeReview = recipes.size();
         review(recipes, cuisine, blocked, servings);
+        if (recipes.size() < beforeReview) drops.put("review", beforeReview - recipes.size());
+        log.info(
+            "Recommend: owned {}, extras {}, {} candidates, kept {}, dropped {}",
+            owned.size(),
+            extras,
+            candidates.size(),
+            recipes.size(),
+            drops
+        );
         if ("easy".equals(filter) && recipes.removeIf(r -> r.path("level").asInt() != 0)) filtered =
             true;
         // Preserve AI suitability order; enforce constraints without a fixed ranking formula.
@@ -530,7 +449,11 @@ class RecipeService {
               ? "선택한 필터에 맞는 메뉴가 없어요. 모든 조건으로 바꿔보세요."
               : candidates.isEmpty()
                 ? "AI가 이 조합으로 메뉴를 제안하지 못했어요. 재료나 요리 종류를 바꿔보세요."
-                : "제안된 메뉴가 재료·제외 설정 또는 레시피 검사를 통과하지 못했어요.";
+                : drops.containsKey("too many to buy") && extras < 10
+                  ? "추가로 살 재료 한도 안에 맞는 메뉴가 없었어요. 재료를 더 넣거나 추천 설정에서 '추가로 사도 되는 재료'를 " +
+                    (extras < 5 ? 5 : 10) +
+                    "개로 늘려보세요."
+                  : "제안된 메뉴가 재료·제외 설정 또는 레시피 검사를 통과하지 못했어요.";
         return Map.of("recipes", ranked, "mode", "ai", "message", ranked.isEmpty() ? message : "");
     }
 
@@ -995,7 +918,18 @@ class RecipeService {
                 !result.path("methodMatchesRecipe").asBoolean() ||
                 !number(result.path("level"), 0, 2) ||
                 !hasText(result, "reason")
-            ) continue;
+            ) {
+                log.info(
+                    "Review rejected {}: valid={} recognized={} name={} method={} — {}",
+                    recipes.get(index).path("name").asString(""),
+                    result.path("valid").asBoolean(false),
+                    result.path("recognizedDish").asBoolean(false),
+                    result.path("nameMatchesRecipe").asBoolean(false),
+                    result.path("methodMatchesRecipe").asBoolean(false),
+                    result.path("reason").asString("")
+                );
+                continue;
+            }
             recipes
                 .get(index)
                 .put("level", result.get("level").asInt())

@@ -14,8 +14,15 @@ class RecipeApi {
     private final RecipeService recipes;
     private final YoloRecognition recognition;
     private final TtsApi tts;
+    private final RequestLimits limits;
 
-    RecipeApi(RecipeService recipes, YoloRecognition recognition, TtsApi tts) {
+    RecipeApi(
+        RecipeService recipes,
+        YoloRecognition recognition,
+        TtsApi tts,
+        RequestLimits limits
+    ) {
+        this.limits = limits;
         this.recipes = recipes;
         this.recognition = recognition;
         this.tts = tts;
@@ -30,7 +37,7 @@ class RecipeApi {
 
     @PostMapping("/recognize")
     Map<?, ?> recognize(@RequestBody JsonNode body, HttpServletRequest request) {
-        return recognition.recognize(body, request.getRemoteAddr());
+        return recognition.recognize(body, limits.clientIp(request));
     }
 
     @PostMapping("/recommend")

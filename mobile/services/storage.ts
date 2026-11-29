@@ -5,6 +5,24 @@ import { migrateShopping } from '../recipeTools';
 import { recoverLocalData } from '../backup';
 
 const KEY = 'hankki.mobile.v1';
+// Set once the basic seasonings were offered to an existing user, so clearing them later sticks.
+const PANTRY_SEEDED = 'hankki.pantry.seeded.v1';
+/**
+ * Seasonings almost every kitchen has. They start in the user's pantry so they never count toward
+ * "추가로 사도 되는 재료" (one ingredient plus salt and oil would otherwise use up the limit);
+ * the user can remove any they do not have.
+ */
+export const BASIC_PANTRY = [
+  '소금',
+  '후추',
+  '설탕',
+  '식용유',
+  '올리브유',
+  '간장',
+  '참기름',
+  '식초',
+  '깨',
+];
 export interface Stored {
   saved: Recipe[];
   settings: Settings;
@@ -14,7 +32,7 @@ export interface Stored {
 }
 export const defaultSettings: Settings = {
   ingredients: [],
-  pantry: [],
+  pantry: BASIC_PANTRY,
   excluded: [],
   level: 0,
   servings: 2,
@@ -64,6 +82,12 @@ export async function loadStorage(): Promise<Stored> {
         recovered.logs.length !== data.logs?.length
       )
         await AsyncStorage.setItem(KEY + '.corrupt', raw);
+      // Users from before the basic pantry existed had an empty one: offer it once.
+      if (!(await AsyncStorage.getItem(PANTRY_SEEDED))) {
+        if (!recovered.settings.pantry.length)
+          recovered.settings = { ...recovered.settings, pantry: BASIC_PANTRY };
+        await AsyncStorage.setItem(PANTRY_SEEDED, '1');
+      }
       return {
         ...recovered,
         viewer:
@@ -89,6 +113,7 @@ export async function loadStorage(): Promise<Stored> {
   }
   const oldViewer = await AsyncStorage.getItem('hankki.community.viewer');
   const oldNickname = await AsyncStorage.getItem('hankki.community.nickname');
+  await AsyncStorage.setItem(PANTRY_SEEDED, '1');
   return {
     saved,
     settings: defaultSettings,

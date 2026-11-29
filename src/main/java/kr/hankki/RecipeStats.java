@@ -158,7 +158,7 @@ class RecipeStats {
             size < 1 ||
             size > 40 ||
             !Set.of("latest", "popular", "time", "name", "rating", "calories").contains(sort) ||
-            !(cuisine.equals("all") || RecipeService.CUISINES.contains(cuisine)) ||
+            !(cuisine.equals("all") || RecipeVocabulary.CUISINES.contains(cuisine)) ||
             !Set.of("", "video", "ai").contains(source)
         ) throw RecipeService.bad();
         var store = store();

@@ -1,5 +1,6 @@
 package kr.hankki;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.file.*;
 import java.time.Instant;
@@ -19,14 +20,19 @@ class Community {
     private final Path directory;
     private final ObjectMapper json;
     private final DocumentDatabase database;
+    /** Viewer IDs are made by the client, so likes per network address are capped per post. */
+    static final int LIKES_PER_ADDRESS = 3;
     private final Moderation moderation;
+    private final RequestLimits limits;
 
     Community(
         ObjectMapper json,
         DocumentDatabase database,
         Moderation moderation,
+        RequestLimits limits,
         @Value("${COMMUNITY_STORAGE:.community}") String directory
     ) {
+        this.limits = limits;
         this.json = json;
         this.database = database;
         this.moderation = moderation;
@@ -51,6 +57,7 @@ class Community {
     private ObjectNode view(ObjectNode post, String viewer, boolean detail) {
         var result = post.deepCopy();
         result.remove("ownerHash");
+        result.remove("likeSources");
         for (var item : result.path("comments")) ((ObjectNode) item).remove("ownerHash");
         var likes = result.remove("likes");
         boolean liked = false;
@@ -183,7 +190,8 @@ class Community {
     @PostMapping("/{id}/like")
     synchronized ObjectNode like(
         @PathVariable String id,
-        @RequestBody JsonNode data
+        @RequestBody JsonNode data,
+        HttpServletRequest request
     ) throws IOException {
         String viewer = viewer(data);
         if (!data.path("liked").isBoolean()) throw RecipeService.bad();
@@ -193,8 +201,25 @@ class Community {
         for (int i = 0; i < likes.size(); i++) if (likes.get(i).asString().equals(viewer)) index =
             i;
         if (data.get("liked").asBoolean() != index >= 0) {
-            if (index >= 0) likes.remove(index);
-            else likes.add(viewer);
+            // Which address each like came from, hashed per post and never sent to clients.
+            var sources = post.has("likeSources")
+                ? (ObjectNode) post.get("likeSources")
+                : post.putObject("likeSources");
+            if (index >= 0) {
+                likes.remove(index);
+                sources.remove(viewer);
+            } else {
+                String source = Ownership.hash("like:" + id + ":" + limits.clientIp(request));
+                int fromSource = 0;
+                for (var entry : sources.properties())
+                    if (source.equals(entry.getValue().asString())) fromSource++;
+                if (fromSource >= LIKES_PER_ADDRESS) throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "같은 네트워크에서 이 글에 누를 수 있는 좋아요를 모두 사용했어요."
+                );
+                likes.add(viewer);
+                sources.put(viewer, source);
+            }
             revise(post);
         }
         return view(post, viewer, true);

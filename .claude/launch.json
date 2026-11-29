@@ -4,21 +4,48 @@
     {
       "name": "web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8081"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081"
+      ],
       "port": 8081
     },
     {
       "name": "api",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/start.mjs"],
+      "runtimeArgs": [
+        "scripts/start.mjs"
+      ],
       "port": 3000,
       "autoPort": false
     },
     {
       "name": "yolo",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["scripts/yolo.mjs"],
+      "runtimeArgs": [
+        "scripts/yolo.mjs"
+      ],
       "port": 8001,
+      "autoPort": false
+    },
+    {
+      "name": "bundle",
+      "runtimeExecutable": "java",
+      "runtimeArgs": [
+        "-jar",
+        "build/libs/hankki.jar",
+        "--server.port=8099",
+        "--server.address=127.0.0.1",
+        "--STARTER_RECIPES=false",
+        "--COMMUNITY_STORAGE=build/preview-data/community",
+        "--RECIPE_STATS_STORAGE=build/preview-data/stats",
+        "--MODERATION_STORAGE=build/preview-data/moderation",
+        "--RECIPE_PHOTO_STORAGE=build/preview-data/photos"
+      ],
+      "port": 8099,
       "autoPort": false
     }
   ]

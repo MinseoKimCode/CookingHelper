@@ -97,3 +97,35 @@ test('healthy data without a shopping list is not copied to the corrupt key on e
     assert.equal(values.has('hankki.mobile.v1.corrupt'), false);
   }
 });
+test('an existing empty pantry gets the basic seasonings once, and a cleared pantry stays empty', async () => {
+  const settings = {
+    ingredients: ['감자'],
+    pantry: [],
+    excluded: [],
+    level: 0,
+    servings: 2,
+    cuisine: 'all',
+    maxExtraIngredients: 2,
+    resultCount: 6,
+    diet: 'none',
+  };
+  const stored = (pantry) =>
+    JSON.stringify({
+      saved: [],
+      settings: { ...settings, pantry },
+      viewer: '01010101-0101-4101-8101-010101010101',
+      nickname: '',
+      logs: [],
+    });
+  const { load, values } = storageWith(stored([]));
+  const first = await load();
+  assert.ok(first.settings.pantry.includes('소금'));
+  assert.ok(first.settings.pantry.includes('식용유'));
+  assert.equal(values.has('hankki.mobile.v1.corrupt'), false);
+  // The user later removed every seasoning: that choice survives the next start.
+  values.set('hankki.mobile.v1', stored([]));
+  assert.deepEqual([...(await load()).settings.pantry], []);
+  // Someone who already listed their own seasonings keeps exactly those.
+  const own = storageWith(stored(['고추장']));
+  assert.deepEqual([...(await own.load()).settings.pantry], ['고추장']);
+});
