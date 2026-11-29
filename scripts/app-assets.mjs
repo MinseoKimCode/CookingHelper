@@ -1,6 +1,6 @@
 // Builds every app logo asset from one hand-drawn wordmark: `npm run assets:app`.
 // "hankki" in heavy rounded monoline letters; the dot of the i is lime.
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
 const out = (name) => `assets/app/${name}`;
@@ -77,4 +77,13 @@ const favicon = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" 
   <circle cx="140" cy="24" r="21" fill="${LIME}"/></g>
 </svg>`;
 await sharp(Buffer.from(favicon)).resize(48).png().toFile(out('favicon.png'));
+// Home-screen icons for the installed web app (PWA): public/ is copied into the web export.
+// Opaque ink square, so iOS can round the corners itself and Android can mask it.
+await mkdir('public/icons', { recursive: true });
+for (const [name, size] of [
+  ['icon-192.png', 192],
+  ['icon-512.png', 512],
+  ['apple-touch-icon.png', 180],
+])
+  await sharp(Buffer.from(icon)).resize(size).png().toFile(`public/icons/${name}`);
 console.log(`App assets written. Wordmark ratio ${(box.w / box.h).toFixed(3)}.`);

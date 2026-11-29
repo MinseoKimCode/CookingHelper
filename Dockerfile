@@ -1,0 +1,38 @@
+# One container: the Expo web build is bundled into the Spring Boot jar and served
+# from the same origin as the API, so the deployed site needs a single URL.
+
+# 1) Expo web export -> dist/
+FROM node:22-bookworm-slim AS web
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY . .
+RUN npx expo export --platform web
+
+# 2) Spring Boot jar with dist/ copied into static/
+FROM eclipse-temurin:21-jdk AS api
+WORKDIR /app
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+RUN chmod +x gradlew && ./gradlew --no-daemon --quiet help
+COPY src src
+COPY --from=web /app/dist dist
+RUN ./gradlew --no-daemon bootJar \
+  && cp "$(ls build/libs/*.jar | grep -v plain | head -n 1)" app.jar
+
+# 3) Runtime
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=api /app/app.jar app.jar
+# Everything the server writes lives under /data: mount a persistent volume there,
+# or community posts, photos and survey answers vanish on every redeploy.
+ENV HOST=0.0.0.0 \
+    PORT=8080 \
+    COMMUNITY_STORAGE=/data/community \
+    MODERATION_STORAGE=/data/moderation \
+    RECIPE_PHOTO_STORAGE=/data/recipe-photos \
+    RECIPE_STATS_STORAGE=/data/recipe-stats \
+    TTS_CACHE=/data/tts-cache \
+    TTS_ENABLED=false
+EXPOSE 8080
+CMD ["sh", "-c", "mkdir -p /data && exec java -XX:MaxRAMPercentage=75 -jar app.jar"]
