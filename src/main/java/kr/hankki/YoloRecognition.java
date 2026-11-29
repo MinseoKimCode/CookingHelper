@@ -79,7 +79,23 @@ class YoloRecognition {
     Map<String, Object> recognize(JsonNode body, String ip) {
         String image = body.path("image").asString("");
         var photo = Upload.decode(image, 5 * 1024 * 1024);
-        var result = detect(photo);
+        Map<String, Object> result;
+        try {
+            result = detect(photo);
+        } catch (ResponseStatusException e) {
+            // No YOLO service (a single-server deployment): go straight to OpenAI vision.
+            if (e.getStatusCode().value() != 503 || !ai.enabled()) throw e;
+            result = Map.of(
+                "provider",
+                "yolo",
+                "ingredients",
+                List.of(),
+                "detections",
+                List.of(),
+                "image",
+                size(photo)
+            );
+        }
         if (!((Collection<?>) result.get("ingredients")).isEmpty() || !ai.enabled()) return result;
         if (limits.chargeAi(ip) > 0) return withMessage(
             result,
@@ -131,6 +147,24 @@ class YoloRecognition {
             if (names.size() >= 40) break;
         }
         return List.copyOf(names);
+    }
+
+    /** Photo width/height for the result screen when YOLO did not measure it; square if unreadable. */
+    private static Map<String, Object> size(Upload photo) {
+        try {
+            var picture = javax.imageio.ImageIO.read(
+                new java.io.ByteArrayInputStream(photo.bytes())
+            );
+            if (picture != null) return Map.of(
+                "width",
+                picture.getWidth(),
+                "height",
+                picture.getHeight()
+            );
+        } catch (IOException e) {
+            // Fall through to a neutral size.
+        }
+        return Map.of("width", 1, "height", 1);
     }
 
     private static Map<String, Object> withMessage(Map<String, Object> result, String message) {
