@@ -10,8 +10,10 @@ import {
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { MonsterMood } from '../guide';
 import {
+  foodIdea,
   moodDurations,
   moodPose,
   nextBlink,
@@ -28,6 +30,16 @@ const chef = require('../../assets/mascot/chef.png');
 const driver = Platform.OS !== 'web';
 /** Feet sit 90 units below the rig centre; squash keeps them on the ground. */
 const FEET = 90;
+/** What the monster "thinks about" in the thinking bubble, one after another. */
+const FOOD_IDEAS: {
+  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  color: string;
+}[] = [
+  { icon: 'rice', color: '#C08A4A' },
+  { icon: 'noodles', color: '#D9822B' },
+  { icon: 'egg-fried', color: '#E0A82E' },
+  { icon: 'fish', color: '#5B8DB8' },
+];
 
 const timing = (
   value: Animated.Value,
@@ -407,37 +419,42 @@ export function Monster({
             ))}
             {mood === 'thinking' && (
               <>
-                <View style={s.laptop}>
-                  {[0, 1, 2].map((index) => (
-                    <Animated.View
-                      key={index}
-                      style={{
-                        height: 3,
-                        width: index === 1 ? 36 : 55,
-                        borderRadius: 2,
-                        backgroundColor: '#5A926C',
-                        opacity: sampled((t) => thoughtDot(t, index).opacity),
-                      }}
-                    />
-                  ))}
-                  <View style={s.laptopBase} />
-                </View>
-                {[0, 1, 2].map((index) => (
+                {/* Thought dots lead from the head to a bubble where food ideas take turns. */}
+                {[0, 1].map((index) => (
                   <Animated.View
                     key={index}
                     style={[
                       s.dot,
                       {
-                        left: 150 + index * 11,
-                        top: 34 - index * 9,
-                        width: 7 + index * 2,
-                        height: 7 + index * 2,
-                        opacity: sampled((t) => thoughtDot(t, index).opacity),
-                        transform: [{ translateY: sampled((t) => thoughtDot(t, index).y) }],
+                        left: 160 + index * 9,
+                        top: 52 - index * 11,
+                        width: 6 + index * 3,
+                        height: 6 + index * 3,
+                        opacity: sampled((t) => 0.45 + 0.55 * thoughtDot(t, index).opacity),
                       },
                     ]}
                   />
                 ))}
+                <View style={s.bubble}>
+                  {FOOD_IDEAS.map(({ icon, color }, index) => (
+                    <Animated.View
+                      key={icon}
+                      style={[
+                        s.bubbleIcon,
+                        {
+                          opacity: sampled((t) => foodIdea(t, index, FOOD_IDEAS.length).opacity),
+                          transform: [
+                            {
+                              scale: sampled((t) => foodIdea(t, index, FOOD_IDEAS.length).scale),
+                            },
+                          ],
+                        },
+                      ]}
+                    >
+                      <MaterialCommunityIcons name={icon} size={26} color={color} />
+                    </Animated.View>
+                  ))}
+                </View>
               </>
             )}
             {mood === 'scanning' && (
@@ -659,29 +676,33 @@ const s = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 22,
   },
-  laptop: {
+  dot: {
     position: 'absolute',
-    left: 50,
-    top: 134,
-    width: 100,
-    height: 48,
-    borderWidth: 3,
-    borderColor: '#87B596',
-    borderRadius: 7,
-    backgroundColor: '#D4EBDC',
-    padding: 8,
-    gap: 5,
+    borderRadius: 8,
+    backgroundColor: 'white',
+    borderWidth: 1.5,
+    borderColor: '#BFDCC8',
   },
-  laptopBase: {
+  bubble: {
     position: 'absolute',
-    left: -8,
-    bottom: -5,
-    height: 5,
-    width: 110,
-    borderRadius: 6,
-    backgroundColor: '#61876E',
+    left: 158,
+    top: -6,
+    width: 50,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: '#BFDCC8',
   },
-  dot: { position: 'absolute', borderRadius: 8, backgroundColor: '#7CAF8C' },
+  bubbleIcon: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   lens: {
     position: 'absolute',
     left: 142,

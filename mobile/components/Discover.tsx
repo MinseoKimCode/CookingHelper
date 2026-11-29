@@ -6,7 +6,7 @@ import {
   Pressable,
   ScrollView,
   Text,
-  TextInput,
+  StyleSheet,
   View,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,12 +14,14 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { api, assetUrl } from '../services/api';
 import { useApp, useGuidance } from '../state/AppProvider';
 import { MonsterSays } from './MonsterHelper';
+import { FridgeStrip } from './Fridge';
 import { colors, fonts, radius, ui } from '../theme';
-import { compactCount, duration } from '../recipeTools';
+import { compactCount, duration, personalize } from '../recipeTools';
+import { mealOf, pickLine, pickMenu } from '../menuPick';
 import { Button, Choice, ListRow, Section, type IconName } from './ui';
 import {
   cuisineOptions,
-  parseIngredients,
+  missingCount,
   type Channel,
   type Cuisine,
   type Filter,
@@ -44,38 +46,65 @@ const cuisineGlyphs: Partial<
   dessert: 'cupcake',
 };
 
-/** Large greeting and the ingredient search card at the top of home. */
-export function HomeHero({ onSearch }: { onSearch: (names: string[]) => void }) {
+/** Large greeting, the guide, and the fridge card at the top of home. */
+export function HomeHero({ onOpen }: { onOpen: (recipe: Recipe) => void }) {
   const app = useApp();
   const { guide: says } = useGuidance();
-  const [draft, setDraft] = useState('');
   const [pets, setPets] = useState(0);
+  // 오늘의 메뉴 뽑기: catalog recipes are fetched once, then each tap draws one.
+  const menuPool = useRef<Recipe[] | null>(null);
+  const recentPicks = useRef<string[]>([]);
+  const [picked, setPicked] = useState<{ recipe: Recipe; title: string } | null>(null);
   // The hero hosts the guide on home, so the small top bar steps aside while it is shown.
   useEffect(() => {
     app.setGuideDocked(true);
     return () => app.setGuideDocked(false);
   }, [app.setGuideDocked]);
-  function pet() {
+  const meal = mealOf(new Date().getHours());
+  async function pet() {
     setPets((count) => count + 1);
-    app.reactGuide(
-      {
-        mood: 'happy',
-        title: '헤헤, 간지러워요!',
-        message: '오늘도 맛있는 한 끼 같이 만들어봐요.',
-      },
-      2600,
+    if (!menuPool.current) {
+      app.reactGuide({ mood: 'scanning', title: '메뉴를 고르는 중…', message: '잠깐만요!' }, 4000);
+      try {
+        menuPool.current = (await api.catalog({ sort: 'popular', size: 40 })).recipes.map(
+          (row) => row.recipe,
+        );
+      } catch {
+        app.reactGuide(
+          {
+            mood: 'puzzled',
+            title: '메뉴를 못 불러왔어요',
+            message: '서버 연결을 확인하고 다시 눌러주세요.',
+          },
+          4000,
+        );
+        return;
+      }
+    }
+    const recipes = menuPool.current.map((recipe) =>
+      personalize(recipe, app.settings.ingredients, app.settings.pantry),
     );
-  }
-  const hour = new Date().getHours();
-  const meal = hour < 10 ? '아침' : hour < 15 ? '점심' : hour < 21 ? '저녁' : '야식';
-  function submit() {
-    const names = parseIngredients(draft);
-    if (!names.length) {
-      app.setNotice('예: 계란, 김치, 두부처럼 재료를 입력해주세요.');
+    const choice = pickMenu(
+      recipes.map((r) => ({ id: r.id, name: r.name, time: r.time, missing: missingCount(r) })),
+      meal,
+      recentPicks.current,
+    );
+    const recipe = choice && recipes.find((r) => r.id === choice.id);
+    if (!choice || !recipe) {
+      app.reactGuide(
+        {
+          mood: 'thinking',
+          title: '아직 고를 메뉴가 없어요',
+          message: '맞춤 레시피를 한 번 찾아보면 여기서 골라드릴게요.',
+        },
+        4000,
+      );
       return;
     }
-    onSearch(names);
-    setDraft('');
+    recentPicks.current = [choice.id, ...recentPicks.current].slice(0, 5);
+    const line = pickLine(choice, meal, pets);
+    setPicked({ recipe, title: line.title });
+    app.reactGuide({ mood: line.mood, title: line.title, message: line.message }, 9000);
   }
   return (
     <View style={{ gap: 16 }}>
@@ -103,9 +132,16 @@ export function HomeHero({ onSearch }: { onSearch: (names: string[]) => void }) 
         size={104}
         cheer={pets}
         replay={pets}
-        onPressMonster={pet}
+        onPressMonster={() => void pet()}
       >
-        {says.action && says.actionLabel && (
+        {picked && says.title === picked.title && (
+          <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+            <Button small icon="restaurant-outline" onPress={() => onOpen(picked.recipe)}>
+              레시피 보기
+            </Button>
+          </View>
+        )}
+        {!(picked && says.title === picked.title) && says.action && says.actionLabel && (
           <View style={{ alignSelf: 'flex-start', marginTop: 4 }}>
             <Button
               small
@@ -120,26 +156,35 @@ export function HomeHero({ onSearch }: { onSearch: (names: string[]) => void }) 
           </View>
         )}
       </MonsterSays>
-      <View style={ui.card}>
-        <Text style={ui.label}>냉장고에 있는 재료로 찾아볼게요</Text>
-        <TextInput
-          accessibilityLabel="보유 재료 입력 (쉼표로 구분)"
-          placeholder="계란, 김치, 두부"
-          placeholderTextColor={colors.muted}
-          value={draft}
-          onChangeText={setDraft}
-          onSubmitEditing={submit}
-          returnKeyType="search"
-          style={ui.input}
-        />
-        {app.settings.ingredients.length > 0 && (
-          <Text style={ui.muted} numberOfLines={1}>
-            내 냉장고 · {app.settings.ingredients.join(', ')}
-          </Text>
+      {/* What is in the fridge and one button to cook with it; ingredients are added on 내 냉장고. */}
+      <View style={[ui.card, { gap: 14 }]}>
+        {app.settings.ingredients.length > 0 ? (
+          <>
+            <FridgeStrip
+              names={app.settings.ingredients}
+              stock={app.settings.stock || []}
+              onOpen={() => app.setTab('pantry')}
+            />
+            <Button large icon="sparkles" busy={app.searching} onPress={() => void app.recommend()}>
+              이 재료로 맞춤 레시피 찾기
+            </Button>
+          </>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={s.emptyFridge}>
+                <Text style={{ fontSize: 26 }}>🧊</Text>
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[ui.label, { fontSize: 16 }]}>냉장고가 비어 있어요</Text>
+                <Text style={ui.muted}>사진 한 장이면 재료를 한 번에 넣을 수 있어요</Text>
+              </View>
+            </View>
+            <Button large icon="add" onPress={() => app.setTab('pantry')}>
+              냉장고에 재료 넣기
+            </Button>
+          </>
         )}
-        <Button large busy={app.searching} onPress={submit}>
-          맞춤 레시피 찾기
-        </Button>
       </View>
     </View>
   );
@@ -557,3 +602,14 @@ export function ChannelList() {
     </Section>
   );
 }
+
+const s = StyleSheet.create({
+  emptyFridge: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#EEF5F9',
+  },
+});

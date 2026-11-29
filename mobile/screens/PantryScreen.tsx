@@ -9,6 +9,7 @@ import { api } from '../services/api';
 import { pickPhoto } from '../services/photos';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { Inventory } from '../components/Inventory';
+import { Fridge, StockEditor, freshness, localToday } from '../components/Fridge';
 import { RecognitionResult } from '../components/RecognitionResult';
 import { colors, ui } from '../theme';
 import {
@@ -43,6 +44,7 @@ export function PantryScreen() {
   const [pantryDraft, setPantryDraft] = useState(settings.pantry.join(', '));
   const [excludedDraft, setExcludedDraft] = useState(settings.excluded.join(', '));
   const [listening, setListening] = useState(false);
+  const [selected, setSelected] = useState('');
   useGuideActivity(
     photoBusy
       ? {
@@ -129,6 +131,14 @@ export function PantryScreen() {
     });
   }
   const openShopping = (settings.shopping || []).filter((item) => !item.checked);
+  const today = localToday();
+  const urgent = settings.ingredients.filter(
+    (name) =>
+      freshness(
+        (settings.stock || []).find((row) => row.name === name),
+        today,
+      )?.urgent,
+  ).length;
   return (
     <LayoutScrollView
       ref={scroll}
@@ -144,7 +154,7 @@ export function PantryScreen() {
           title="재료"
           detail={
             settings.ingredients.length
-              ? `${settings.ingredients.length}개 · 눌러서 빼기`
+              ? `${settings.ingredients.length}개${urgent ? ` · 곧 써야 할 재료 ${urgent}개` : ''} · 눌러서 수량·소비기한 수정`
               : '쉼표로 나눠 입력하거나 사진으로 찾아보세요'
           }
         >
@@ -185,32 +195,14 @@ export function PantryScreen() {
               앨범에서 선택
             </Button>
           </View>
-          {settings.ingredients.length > 0 && (
-            <View style={[ui.row, { gap: 6 }]}>
-              {settings.ingredients.map((name) => (
-                <Pressable
-                  key={name}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${name} 빼기`}
-                  onPress={() =>
-                    updateSettings({ ingredients: settings.ingredients.filter((x) => x !== name) })
-                  }
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingLeft: 12,
-                    paddingRight: 8,
-                    paddingVertical: 7,
-                    backgroundColor: colors.light,
-                    borderRadius: 16,
-                  }}
-                >
-                  <Text style={{ color: colors.ink, fontSize: 14 }}>{name}</Text>
-                  <Ionicons name="close" size={14} color={colors.muted} />
-                </Pressable>
-              ))}
-            </View>
+          <Fridge
+            names={settings.ingredients}
+            stock={settings.stock || []}
+            selected={selected}
+            onSelect={setSelected}
+          />
+          {settings.ingredients.includes(selected) && (
+            <StockEditor key={selected} name={selected} onClose={() => setSelected('')} />
           )}
           {photo && recognition && (
             <RecognitionResult
@@ -252,7 +244,7 @@ export function PantryScreen() {
           )}
         </View>
       </View>
-      {(settings.ingredients.length > 0 || !!settings.undoStock?.length) && <Inventory />}
+      <Inventory />
       {openShopping.length > 0 && (
         <Section
           title="장보기 리스트"

@@ -98,12 +98,14 @@ test('장보기 리스트에 추가하고 체크할 수 있다', async ({ page }
   await page.goto('/');
   await page.getByRole('tab', { name: '내 주방' }).click();
   await page.getByPlaceholder('예: 대파, 두부 1모').fill('두부');
-  await page.getByText('목록에 추가').click();
+  await page.getByRole('button', { name: '추가', exact: true }).click();
   const item = page.getByRole('checkbox', { name: '두부 구매 전' });
   await expect(item).not.toBeChecked();
   await item.click();
   await expect(page.getByRole('checkbox', { name: '두부 구매 완료' })).toBeChecked();
-  await expect(page.getByText('남은 재료 0개')).toBeVisible();
+  // Bought items move to their own group, and the summary shows nothing left to buy.
+  await expect(page.getByText('산 재료 1개')).toBeVisible();
+  await expect(page.getByText('다 샀어요!', { exact: false })).toBeVisible();
 });
 
 test('커뮤니티에 글을 올리고 좋아요·댓글을 남길 수 있다', async ({ page }) => {

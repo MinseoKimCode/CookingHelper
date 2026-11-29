@@ -81,6 +81,24 @@ export function localToday(now = new Date()) {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
+/** The last `count` days ending today, oldest first, with how many dishes were cooked each day. */
+export function recentDays(logs: CookLog[], today: string, count = 7) {
+  const counts = new Map<string, number>();
+  for (const log of logs) counts.set(log.date, (counts.get(log.date) || 0) + 1);
+  const end = Date.parse(today + 'T00:00:00Z');
+  return Array.from({ length: count }, (_, index) => {
+    const day = new Date(end - (count - 1 - index) * 86400000);
+    const date = day.toISOString().slice(0, 10);
+    return {
+      date,
+      day: day.getUTCDate(),
+      weekday: '일월화수목금토'[day.getUTCDay()] ?? '',
+      count: counts.get(date) || 0,
+      today: date === today,
+    };
+  });
+}
+
 export function cookStats(logs: CookLog[], today: string) {
   const month = today.slice(0, 7);
   const thisMonth = logs.filter((log) => log.date.startsWith(month));

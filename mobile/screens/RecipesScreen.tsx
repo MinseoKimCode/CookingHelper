@@ -271,7 +271,6 @@ function RecipesScreenContent({
   const [videoUrl, setVideoUrl] = useState('');
   const [videoNotes, setVideoNotes] = useState('');
   const [needNotes, setNeedNotes] = useState(false);
-  const [pendingRecommend, setPendingRecommend] = useState(false);
   // When a search finds nothing: how many it would find without the chips, and
   // YouTube videos for the same words that can become recipes (no AI cost to show).
   const [looseTotal, setLooseTotal] = useState<number | null>(null);
@@ -292,12 +291,6 @@ function RecipesScreenContent({
       setView('explore');
     }
   }, [initialQuery]);
-  useEffect(() => {
-    if (pendingRecommend) {
-      setPendingRecommend(false);
-      void app.recommend();
-    }
-  }, [app.settings.ingredients]);
   // New personal recommendations open their list as soon as they arrive.
   const firstResult = app.results[0]?.id;
   const seen = useRef(firstResult);
@@ -798,13 +791,7 @@ function RecipesScreenContent({
 
   return (
     <LayoutScrollView contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
-      <HomeHero
-        onSearch={(names) => {
-          const next = [...new Set([...app.settings.ingredients, ...names])].slice(0, 60);
-          setPendingRecommend(true);
-          app.updateSettings({ ingredients: next });
-        }}
-      />
+      <HomeHero onOpen={open} />
       {app.searching && (
         <Section>
           <MonsterWorking

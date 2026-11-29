@@ -52,10 +52,12 @@ const still = (): Hand => ({ x: 0, y: 0, rot: 0 });
 export const moodDurations: Record<MonsterMood, number> = {
   idle: 4200,
   listening: 1800,
-  thinking: 2400,
+  // Four food ideas in the thought bubble, 0.8 s each.
+  thinking: 3200,
   scanning: 2600,
   cooking: 1500,
-  happy: 1400,
+  // One quick jump, then a long rest, so a 9 s message does not bounce non-stop.
+  happy: 2600,
   puzzled: 2800,
 };
 
@@ -102,16 +104,16 @@ const poses: Record<MonsterMood, (t: number) => Pose> = {
     return p;
   },
   thinking(t) {
-    // Head tilted, eyes up, typing in alternating bursts; thought dots rise one by one.
+    // Head tilted, eyes up toward the thought bubble, a hand at the chin tapping gently.
     const p = base(t);
-    p.bodyRot = -3 - 1.5 * Math.sin(TAU * t);
-    p.hatRot = -4.5 - 2 * Math.sin(TAU * t - 0.7);
-    p.pupilX = 1.8 + 0.6 * Math.sin(TAU * t * 2);
-    p.pupilY = -2.5;
-    const tap = (phase: number) => Math.max(0, Math.sin(TAU * (t * 6 + phase)));
+    p.bodyRot = -3 - 1.2 * Math.sin(TAU * t);
+    p.hatRot = -4.5 - 1.8 * Math.sin(TAU * t - 0.7);
+    p.pupilX = 2;
+    p.pupilY = -3 + 0.5 * Math.sin(TAU * t);
+    const tap = 1.5 * Math.max(0, Math.sin(TAU * t * 4));
     p.hands = [
-      { x: 0, y: 3 * tap(0), rot: -6 },
-      { x: 0, y: 3 * tap(0.5), rot: 6 },
+      { x: 0, y: 0, rot: 4 },
+      { x: -22, y: -8 - tap, rot: -22 },
     ];
     return p;
   },
@@ -119,7 +121,8 @@ const poses: Record<MonsterMood, (t: number) => Pose> = {
     // The lens sweeps across in an arc and the eyes follow it.
     const p = base(t);
     const sweep = Math.sin(TAU * t);
-    p.propX = -46 + 46 * sweep;
+    // Stays beside the face instead of sweeping across the eyes.
+    p.propX = -28 + 22 * sweep;
     p.propY = -6 * Math.cos(TAU * t);
     p.pupilX = 2.6 * sweep;
     p.pupilY = 0.8;
@@ -147,23 +150,24 @@ const poses: Record<MonsterMood, (t: number) => Pose> = {
     return p;
   },
   happy(t) {
-    // Anticipation crouch → jump → squash on landing → settle, then a short rest.
+    // Anticipation crouch → quick jump (~0.4 s) → squash on landing → long calm rest.
     const p = base(t);
-    const crouch = bump(t, 0, 0.12, 0.2);
-    const air = bump(t, 0.16, 0.34, 0.5);
-    const land = bump(t, 0.46, 0.52, 0.64);
-    p.bodyY = 4 * crouch - 20 * air + 2 * land;
+    const crouch = bump(t, 0, 0.05, 0.1);
+    const air = bump(t, 0.08, 0.16, 0.24);
+    const land = bump(t, 0.22, 0.26, 0.32);
+    p.bodyY += 4 * crouch - 20 * air + 2 * land;
     const squash = 0.12 * crouch + 0.14 * land - 0.08 * air;
     p.scaleY = 1 - squash;
     p.scaleX = 1 + squash * 0.8;
     p.hatRot = -6 * air + 5 * land;
     p.pupilY = -1.2 * air;
-    const wave = 18 * Math.sin(TAU * t * 2);
+    // Hands go up with the jump and come back down; no constant spinning.
+    const lift = Math.max(air, 0.6 * land);
     p.hands = [
-      { x: 0, y: -6 - 12 * air, rot: -30 + wave },
-      { x: 0, y: -6 - 12 * air, rot: 30 - wave },
+      { x: 0, y: -4 - 14 * lift, rot: -12 - 14 * lift },
+      { x: 0, y: -4 - 14 * lift, rot: 12 + 14 * lift },
     ];
-    p.accent = Math.max(air, land);
+    p.accent = Math.max(air, land, 0.35 * bump(t, 0.3, 0.6, 0.95));
     return p;
   },
   puzzled(t) {
@@ -191,6 +195,19 @@ const wrap = (t: number) => ((t % 1) + 1) % 1;
 export function thoughtDot(t: number, index: number) {
   const phase = wrap(t - index * 0.18);
   return { opacity: 0.2 + 0.8 * bump(phase, 0, 0.2, 0.55), y: -4 * bump(phase, 0, 0.2, 0.55) };
+}
+
+/**
+ * Thinking bubble: `count` food icons take turns, each visible for 1/count of the loop
+ * with a short crossfade and a small pop-in, so the monster looks like it is weighing menus.
+ */
+export function foodIdea(t: number, index: number, count: number) {
+  const local = wrap(t - index / count) * count;
+  if (local >= 1) return { opacity: 0, scale: 0.7 };
+  const fade = 0.18;
+  const opacity =
+    local < fade ? smooth(local / fade) : local > 1 - fade ? smooth((1 - local) / fade) : 1;
+  return { opacity, scale: 0.7 + 0.3 * smooth(local / 0.3) };
 }
 
 /** Steam wisps rise, sway and fade, each on its own offset (index 0–2). */

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   cookingStepMood,
+  foodIdea,
   moodDurations,
   moodPose,
   nextBlink,
@@ -61,10 +62,31 @@ test('poses stay finite and small enough to keep the character on its canvas', (
 
 test('happy jumps with anticipation: it crouches before leaving the ground and squashes on landing', () => {
   const at = (t) => moodPose('happy', t);
-  assert.ok(at(0.12).bodyY > 0, 'crouches down first');
-  assert.ok(at(0.34).bodyY < -15, 'then jumps');
-  assert.ok(at(0.52).scaleY < 0.95 && at(0.52).scaleX > 1, 'squashes on landing');
-  assert.ok(Math.abs(at(0.8).bodyY) < 3, 'and rests before the next jump');
+  assert.ok(at(0.05).bodyY > 0, 'crouches down first');
+  assert.ok(at(0.16).bodyY < -15, 'then jumps');
+  assert.ok(at(0.26).scaleY < 0.95 && at(0.26).scaleX > 1, 'squashes on landing');
+  // Most of the loop is a calm rest, so a long message does not bounce non-stop.
+  for (const t of [0.4, 0.6, 0.8, 0.95]) assert.ok(Math.abs(at(t).bodyY) < 3, `rests at ${t}`);
+  for (let i = 0; i <= 100; i++)
+    for (const hand of at(i / 100).hands) assert.ok(Math.abs(hand.rot) <= 30, 'hands never spin');
+});
+
+test('thinking rests a hand at the chin and the bubble shows one food idea at a time', () => {
+  for (let i = 0; i <= 100; i++) {
+    const pose = moodPose('thinking', i / 100);
+    assert.ok(pose.hands[1].x < -15 && pose.hands[1].y < -5, 'hand near the chin');
+    assert.ok(pose.pupilY < -2, 'eyes look up at the bubble');
+  }
+  for (let i = 0; i < 4000; i++) {
+    const t = i / 4000;
+    const shown = [0, 1, 2, 3].map((index) => foodIdea(t, index, 4).opacity);
+    const total = shown.reduce((a, b) => a + b, 0);
+    assert.ok(total <= 1.001 && shown.filter((o) => o > 0.5).length <= 1, `one idea at ${t}`);
+    for (let index = 0; index < 4; index++)
+      assert.ok(
+        Math.abs(foodIdea(t, index, 4).opacity - foodIdea(t + 1 / 4000, index, 4).opacity) < 0.05,
+      );
+  }
 });
 
 test('cooking stirs in a circle and the hand follows the spoon', () => {
