@@ -1,8 +1,9 @@
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
-import { Button, Choice, Empty, Field, PageHeader, Section } from '../components/ui';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Button, Empty, Field, PageHeader, Section } from '../components/ui';
 import { RecipeCard } from '../components/RecipeCard';
 import { MonsterWorking } from '../components/MonsterHelper';
 import {
@@ -18,7 +19,7 @@ import { useRecipeBrowser } from '../state/AppProvider';
 import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { personalize } from '../recipeTools';
-import { colors, ui } from '../theme';
+import { colors, radius, ui } from '../theme';
 import {
   cuisineOptions,
   filterOptions,
@@ -56,6 +57,186 @@ const filterQuery = (filter: Filter) =>
       light: { caloriesMax: 500 },
     }) as Record<string, object>
   )[filter] || {};
+
+/** Cuisine as text tabs, so it reads differently from the condition chips below it. */
+function CuisineTabs({ value, onChange }: { value: Cuisine; onChange: (value: Cuisine) => void }) {
+  return (
+    <View style={{ borderBottomWidth: 1, borderBottomColor: colors.line }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="tablist"
+        contentContainerStyle={{ gap: 18, paddingHorizontal: 2 }}
+      >
+        {cuisineOptions.map((option) => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="tab"
+              aria-selected={selected}
+              onPress={() => onChange(option.value)}
+              style={{
+                paddingTop: 4,
+                paddingBottom: 9,
+                borderBottomWidth: 2.5,
+                borderBottomColor: selected ? colors.green : 'transparent',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 15,
+                  fontWeight: selected ? '700' : '500',
+                  color: selected ? colors.ink : colors.muted,
+                }}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Optional conditions: nothing picked means no condition, tapping a picked one clears it. */
+function ConditionChips({ value, onChange }: { value: Filter; onChange: (value: Filter) => void }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 6, paddingRight: 8 }}
+    >
+      {filterOptions
+        .filter((option) => option.value !== 'all')
+        .map((option) => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="button"
+              aria-pressed={selected}
+              onPress={() => onChange(selected ? 'all' : option.value)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: radius.chip,
+                borderWidth: 1,
+                borderColor: selected ? colors.green : colors.line,
+                backgroundColor: selected ? colors.light : colors.surface,
+              }}
+            >
+              {selected && <Ionicons name="checkmark" size={14} color={colors.green} />}
+              <Text
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: selected ? '700' : '500',
+                  color: selected ? colors.green : colors.sub,
+                }}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+    </ScrollView>
+  );
+}
+
+/** Result count, reset and a compact sort menu above the list instead of a third chip row. */
+function ResultsHeader({
+  count,
+  sort,
+  onSort,
+  onReset,
+}: {
+  count?: string;
+  sort?: CatalogSort;
+  onSort?: (value: CatalogSort) => void;
+  onReset?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const label = sorts.find((option) => option.value === sort)?.label;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 24 }}>
+        <Text style={[ui.muted, { flex: 1 }]}>{count}</Text>
+        {onReset && (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={onReset}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+          >
+            <Ionicons name="refresh" size={14} color={colors.muted} />
+            <Text style={{ color: colors.muted, fontSize: 14 }}>초기화</Text>
+          </Pressable>
+        )}
+        {sort && onSort && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`정렬: ${label}`}
+            aria-expanded={open}
+            hitSlop={8}
+            onPress={() => setOpen((current) => !current)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+          >
+            <Ionicons name="swap-vertical" size={15} color={colors.sub} />
+            <Text style={{ color: colors.sub, fontSize: 14, fontWeight: '600' }}>{label}</Text>
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.sub} />
+          </Pressable>
+        )}
+      </View>
+      {open && sort && onSort && (
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: 6,
+            padding: 8,
+            borderRadius: radius.button,
+            backgroundColor: colors.fill,
+          }}
+        >
+          {sorts.map((option) => {
+            const selected = option.value === sort;
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="button"
+                aria-selected={selected}
+                onPress={() => {
+                  onSort(option.value);
+                  setOpen(false);
+                }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: radius.chip,
+                  backgroundColor: selected ? colors.surface : 'transparent',
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    fontWeight: selected ? '700' : '500',
+                    color: selected ? colors.green : colors.sub,
+                  }}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
 
 function RecipesScreenContent({
   initialQuery = '',
@@ -350,7 +531,14 @@ function RecipesScreenContent({
     );
     return (
       <LayoutScrollView contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
-        <SectionCover title="저장한 레시피" detail={`${app.saved.length}개를 모아뒀어요`} />
+        <SectionCover
+          title="저장한 레시피"
+          detail={
+            app.saved.length
+              ? `${app.saved.length}개를 모아뒀어요`
+              : '마음에 드는 레시피를 모아보세요'
+          }
+        />
         <Section>
           {app.saved.length > 0 && (
             <TextInput
@@ -519,19 +707,22 @@ function RecipesScreenContent({
               style={ui.input}
             />
           )}
-          <Choice scroll options={cuisineOptions} value={cuisine} onChange={setCuisine} />
-          <Choice scroll options={filterOptions} value={filter} onChange={setFilter} />
-          {!theme && <Choice scroll options={sorts} value={sort} onChange={setSort} />}
+          <CuisineTabs value={cuisine} onChange={setCuisine} />
+          <ConditionChips value={filter} onChange={setFilter} />
         </Section>
-        <Section
-          detail={
-            theme
-              ? '한끼 AI가 오늘 조건에 맞춰 만든 레시피예요'
-              : busy && !rows.length
-                ? undefined
-                : `레시피 ${total}개`
-          }
-        >
+        <Section>
+          <ResultsHeader
+            count={
+              theme
+                ? '한끼 AI가 오늘 조건에 맞춰 만든 레시피예요'
+                : busy && !rows.length
+                  ? undefined
+                  : `레시피 ${total}개`
+            }
+            sort={theme ? undefined : sort}
+            onSort={setSort}
+            onReset={cuisine !== 'all' || filter !== 'all' ? clearFilters : undefined}
+          />
           {generating ? (
             <MonsterWorking note="이 조건에 맞는 새 레시피를 만들고 있어요" />
           ) : (

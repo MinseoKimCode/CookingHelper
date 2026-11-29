@@ -23,6 +23,8 @@ export const colors = {
   hero: '#F2F4F6',
 };
 export const radius = { card: 20, button: 14, chip: 18, thumb: 12 };
+/** Soft display face (Gowun Dodum, OFL) for friendly headlines; loaded in App.tsx before the first screen. */
+export const fonts = { display: 'GowunDodum_400Regular' };
 export const ui = StyleSheet.create({
   page: {
     paddingHorizontal: 16,
