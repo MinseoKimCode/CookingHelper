@@ -187,9 +187,9 @@ const ACTIONS: { test: RegExp; heat?: string; tip: string }[] = [
   },
   { test: /삶|삶아/, heat: '센불', tip: '젓가락으로 찔렀을 때 쑥 들어가면 다 익은 거예요.' },
   {
-    test: /찌|쪄|찜/,
+    test: /쪄(?!낸\s|둔\s)|찐다|찝니다|찌(?:기|고|는|면|세요|도록|면서|거나)|찐\s*후/,
     heat: '센불',
-    tip: '김이 오른 뒤부터 시간을 재고, 젓가락으로 찔러 익었는지 확인해요.',
+    tip: '조리 단계에 적힌 시간과 음식 상태를 함께 확인해 주세요. 뚜껑을 열 때는 뜨거운 김을 조심해요.',
   },
   {
     test: /졸이|졸여|조리|조려|조림/,
@@ -223,7 +223,8 @@ function heatOf(step: Step): { heat: string; guessed: boolean } {
     const known = HEAT_WORDS.find(([pattern]) => pattern.test(written));
     return { heat: known ? known[1] : written, guessed: false };
   }
-  const action = ACTIONS.find((a) => a.heat && a.test.test(`${step.title} ${step.text}`));
+  // Imported titles can mistake a dish name such as "찌개" for the action "찌기".
+  const action = ACTIONS.find((a) => a.heat && a.test.test(step.text));
   return action ? { heat: action.heat!, guessed: true } : { heat: '', guessed: false };
 }
 
@@ -238,7 +239,7 @@ function minutesOf(step: Step, recipe: Pick<Recipe, 'source'>): number {
 }
 
 function tipOf(step: Step): string | undefined {
-  const text = `${step.title} ${step.text}`;
+  const text = step.text;
   if (HAS_CUE.test(step.text)) return undefined;
   const action = ACTIONS.find((a) => a.test.test(text));
   if (!action) return undefined;

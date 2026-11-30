@@ -49,3 +49,23 @@ test('heat in words, honest time and a cue for when to move on', () => {
   assert.equal(stepMeta(ai), '약 5분 · 중불');
   assert.equal(ai.tip, undefined, 'the step already says when to stop');
 });
+
+test('dish names and past steaming do not turn other steps into steaming', () => {
+  const [season, sauce, broth, steam] = guideSteps({
+    source: 'public',
+    steps: [
+      { title: '찌기', text: '배즙을 찌개에 넣어 간을 맞춘다.', minutes: 2, heat: '' },
+      { title: '조리하기', text: '전복찜에 소스를 바른다.', minutes: 2, heat: '' },
+      { title: '끓이기', text: '굴을 쪄낸 물에 멸치를 넣고 끓인다.', minutes: 2, heat: '' },
+      { title: '찌기', text: '찜기에 만두를 넣고 10분간 찐다.', minutes: 10, heat: '' },
+    ],
+  });
+  assert.equal(season.tip, undefined);
+  assert.equal(season.heat, '');
+  assert.equal(sauce.tip, undefined);
+  assert.equal(sauce.heat, '');
+  assert.match(broth.tip, /끓어오르면/);
+  assert.equal(broth.heat, '중불');
+  assert.match(steam.tip, /뜨거운 김/);
+  assert.doesNotMatch(steam.tip, /젓가락|김이 오른 뒤부터/);
+});
