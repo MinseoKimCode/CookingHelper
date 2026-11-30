@@ -38,35 +38,42 @@ export function AccountCard() {
   if (account.email)
     return (
       <View style={[ui.card, { gap: 12 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Ionicons name="person-circle-outline" size={28} color={colors.green} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={ui.label}>{account.email}</Text>
-            <Text style={account.status === 'error' ? ui.error : ui.muted}>
-              {STATUS[account.status]}
-            </Text>
-          </View>
-        </View>
-        <View style={ui.row}>
-          {account.status === 'error' && (
-            <Button small secondary onPress={account.retry}>
-              다시 저장
-            </Button>
-          )}
-          <Button
-            small
-            ghost
-            busy={busy && !deleting}
-            disabled={busy}
-            onPress={() => void run(account.signOut)}
+        {/* Buttons sit beside the account; on a narrow phone they wrap under it. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+          <View
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 200 }}
           >
-            로그아웃
-          </Button>
-          {!deleting && (
-            <Button small ghost disabled={busy} onPress={() => setDeleting(true)}>
-              회원 탈퇴
+            <Ionicons name="person-circle-outline" size={28} color={colors.green} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={ui.label} numberOfLines={1}>
+                {account.email}
+              </Text>
+              <Text style={account.status === 'error' ? ui.error : ui.muted}>
+                {STATUS[account.status]}
+              </Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
+            {account.status === 'error' && (
+              <Button small secondary onPress={account.retry}>
+                다시 저장
+              </Button>
+            )}
+            <Button
+              small
+              ghost
+              busy={busy && !deleting}
+              disabled={busy}
+              onPress={() => void run(account.signOut)}
+            >
+              로그아웃
             </Button>
-          )}
+            {!deleting && (
+              <Button small ghost disabled={busy} onPress={() => setDeleting(true)}>
+                회원 탈퇴
+              </Button>
+            )}
+          </View>
         </View>
         <Text style={ui.muted}>
           로그아웃하면 이 기기의 냉장고와 기록이 비워지고, 계정에 남아요.
