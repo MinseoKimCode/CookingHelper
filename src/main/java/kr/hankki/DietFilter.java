@@ -35,7 +35,7 @@ class DietFilter {
     }
 
     private String normalize(String name) {
-        return names.path("aliases").path(name.trim()).asString(name.trim());
+        return IngredientNames.canonical(name);
     }
 
     /** Null when nothing is filtered, so callers keep their plain SQL paging. */

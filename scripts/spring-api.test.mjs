@@ -442,6 +442,22 @@ test('the same dish in other words is not suggested again or listed twice', asyn
   }
 });
 
+test('ingredient synonyms count as the same ingredient on the server', async () => {
+  // Priority given as "계란" while the recipe and the alias table say "달걀": accepted, and used.
+  const priority = await recommend({ ingredients: ['계란', '토마토'], priorityIngredient: '계란' });
+  assert.equal(priority.status, 200);
+  const egg = (await priority.json()).recipes.find((r) => r.name === 'AI 시험 달걀 요리');
+  assert.ok(egg.ingredients.find((i) => i.name === '달걀').owned);
+  // Search finds "달걀" recipes for "계란", and the other way round.
+  for (const word of ['계란', '달걀', '계란 요리'.split(' ')[0]]) {
+    const found = await (await fetch(base + '/api/recipes?q=' + encodeURIComponent(word))).json();
+    assert.ok(
+      found.recipes.some((r) => r.recipe.name === 'AI 시험 달걀 요리'),
+      word + ': ' + found.recipes.map((r) => r.recipe.name).join(', '),
+    );
+  }
+});
+
 test('ordinary kimchi and cabbage dishes can pass all identity checks', async () => {
   fixture.candidates = [
     candidate(

@@ -1,4 +1,5 @@
 import type { CookLog, Recipe, ShoppingItem } from './types.ts';
+import { ingredientSet, sameIngredient } from './ingredientNames.ts';
 
 // Korean kitchen measures: 1큰술 = 15ml, 1작은술 = 5ml, 1컵 = 200ml (밥숟가락·종이컵 기준).
 const measures: Record<string, number> = {
@@ -39,7 +40,7 @@ export function mergeShopping(list: ShoppingItem[], items: ShoppingItem[]) {
   for (const item of items) {
     const name = item.name.trim();
     if (!name) continue;
-    const existing = result.find((row) => row.name === name);
+    const existing = result.find((row) => sameIngredient(row.name, name));
     if (existing) {
       existing.checked = false;
       if (item.recipe && !existing.recipe?.includes(item.recipe))
@@ -190,15 +191,18 @@ export function recipeFaq(recipe: Recipe) {
  * is recomputed against this user's ingredients and seasonings before showing them.
  */
 export function personalize(recipe: Recipe, owned: string[], pantry: string[]): Recipe {
-  const have = new Set([...owned, ...pantry, '물']);
+  // Compared by ingredient, not spelling: "계란" in the fridge covers the recipe's "달걀".
+  const fridge = ingredientSet(owned),
+    seasoning = ingredientSet(pantry),
+    have = ingredientSet([...owned, ...pantry, '물']);
   const all = [...recipe.ingredients, ...recipe.seasonings];
   return {
     ...recipe,
     ingredients: all
-      .filter((item) => !pantry.includes(item.name) || owned.includes(item.name))
+      .filter((item) => !seasoning.has(item.name) || fridge.has(item.name))
       .map((item) => ({ ...item, owned: have.has(item.name) })),
     seasonings: all
-      .filter((item) => pantry.includes(item.name) && !owned.includes(item.name))
+      .filter((item) => seasoning.has(item.name) && !fridge.has(item.name))
       .map((item) => ({ ...item, owned: true })),
     missing: all.filter((item) => !have.has(item.name)).map((item) => item.name),
     missingSeasonings: [],

@@ -162,8 +162,8 @@ final class DishKey {
             );
             var pieces = WORDS.contains(word) ? null : split(word);
             if (pieces != null && pieces.size() > 1) for (String piece : pieces)
-                parts.add(SYNONYMS.getOrDefault(piece, piece));
-            else parts.add(SYNONYMS.getOrDefault(word, word));
+                parts.add(SYNONYMS.getOrDefault(piece, IngredientNames.canonical(piece)));
+            else parts.add(SYNONYMS.getOrDefault(word, IngredientNames.canonical(word)));
         }
         return String.join("+", parts) + "|" + type;
     }

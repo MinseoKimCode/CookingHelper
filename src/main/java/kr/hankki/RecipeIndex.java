@@ -35,8 +35,9 @@ final class RecipeIndex {
             sql.execute(
                 "CREATE INDEX IF NOT EXISTS recipe_views_time_idx ON recipe_view_events(viewed_at, recipe_id)"
             );
-            // Version 3: dish keys ignore word order and synonyms, so existing rows are rebuilt once.
-            try (var rows = sql.executeQuery("SELECT version FROM migrations WHERE version=3")) {
+            // Version 4: dish keys ignore word order and synonyms, and search text holds canonical
+            // ingredient names, so existing rows are rebuilt once.
+            try (var rows = sql.executeQuery("SELECT version FROM migrations WHERE version=4")) {
                 if (rows.next()) return;
             }
         }
@@ -54,7 +55,7 @@ final class RecipeIndex {
                 }
             }
             try (var sql = connection.createStatement()) {
-                sql.executeUpdate("INSERT INTO migrations VALUES (3)");
+                sql.executeUpdate("INSERT INTO migrations VALUES (4)");
             }
             connection.commit();
         } catch (SQLException | RuntimeException e) {
@@ -72,6 +73,10 @@ final class RecipeIndex {
         var searchable = new StringBuilder(name.replace(" ", ""));
         for (var ingredient : recipe.path("ingredients"))
             searchable.append('\n').append(ingredient.path("name").asString(""));
+        // The same text with one spelling per ingredient, so "계란" finds "달걀" recipes and back.
+        searchable
+            .append('\n')
+            .append(IngredientNames.canonicalText(searchable.toString()).replace(" ", ""));
         double sum = 0;
         for (var review : entry.path("reviews")) sum += review.path("rating").asInt();
         int count = entry.path("reviews").size();
@@ -194,8 +199,9 @@ final class RecipeIndex {
         var where = new StringBuilder("hidden=FALSE");
         var params = new ArrayList<Object>();
         if (!q.isEmpty()) {
-            where.append(" AND LOCATE(?, searchable)>0");
+            where.append(" AND (LOCATE(?, searchable)>0 OR LOCATE(?, searchable)>0)");
             params.add(q.replace(" ", ""));
+            params.add(IngredientNames.canonicalText(q).replace(" ", ""));
         }
         if (!cuisine.equals("all")) {
             where.append(" AND cuisine=?");

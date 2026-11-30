@@ -1,4 +1,5 @@
 import type { Nutrition } from './nutrition.ts';
+import { uniqueIngredients } from './ingredientNames.ts';
 
 export type Level = 0 | 1 | 2;
 export type Cuisine =
@@ -302,6 +303,7 @@ export function validateIngredientNames(names: string[]): boolean {
 }
 
 export function mergeIngredientNames(existing: string[], incoming: string[]): string[] | null {
-  const merged = [...new Set([...existing, ...incoming])];
+  // "달걀" added to a fridge holding "계란" is the same ingredient: it is not listed twice.
+  const merged = uniqueIngredients([...existing, ...incoming]);
   return validateIngredientNames(merged) ? merged : null;
 }

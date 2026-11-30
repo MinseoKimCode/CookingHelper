@@ -1,4 +1,5 @@
 import { Reviews, Report, Finish } from '../components/RecipeFeedback';
+import { ingredientSet, uniqueIngredients } from '../ingredientNames';
 import { CookingAwake, useCookingTimer } from '../hooks/useCookingTimer';
 import { useStepVoice } from '../hooks/useStepVoice';
 import { stepSpeech, timerDoneSpeech } from '../voice';
@@ -378,9 +379,14 @@ export function RecipeDetail({
     offsets.current[key] = event.nativeEvent.layout.y;
   };
   const saved = app.saved.some((r) => r.id === recipe.id);
-  const excludedAllergens = (recipe.allergens || []).filter((name) =>
-    app.settings.excluded.includes(name),
-  );
+  // Excluded allergens, and excluded ingredients under any spelling ("계란" excludes "달걀").
+  const excludedSet = ingredientSet(app.settings.excluded);
+  const excludedAllergens = uniqueIngredients([
+    ...(recipe.allergens || []).filter((name) => app.settings.excluded.includes(name)),
+    ...[...recipe.ingredients, ...recipe.seasonings]
+      .filter((item) => excludedSet.has(item.name))
+      .map((item) => item.name),
+  ]);
   const missingItems = [
     ...recipe.ingredients.filter((item) => recipe.missing.includes(item.name)),
     ...recipe.seasonings.filter((item) => recipe.missingSeasonings?.includes(item.name)),

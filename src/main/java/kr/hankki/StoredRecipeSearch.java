@@ -35,7 +35,12 @@ class StoredRecipeSearch {
     }
 
     private String normalize(String name) {
-        return aliases.path(name.trim()).asString(name.trim());
+        return IngredientNames.canonical(name);
+    }
+
+    private String dish(String name) {
+        String dish = DishKey.of(name);
+        return dish.equals("|") ? key(name) : dish;
     }
 
     private String key(String name) {
@@ -60,8 +65,14 @@ class StoredRecipeSearch {
         var rule = diets.rule(diet, String.join(",", excluded));
         var previous = new HashSet<String>();
         if (body.path("more").asBoolean(false)) {
-            body.path("recentMenus").forEach(item -> previous.add(key(item.asString())));
-            body.path("previousKeys").forEach(item -> previous.add(key(item.asString())));
+            body.path("recentMenus").forEach(item -> {
+                previous.add(key(item.asString()));
+                previous.add(DishKey.of(item.asString()));
+            });
+            body.path("previousKeys").forEach(item -> {
+                previous.add(key(item.asString()));
+                previous.add(DishKey.of(item.asString()));
+            });
         }
         var matches = new ArrayList<ObjectNode>();
         for (var recipe : stats.recommendationCandidates()) {
@@ -71,7 +82,10 @@ class StoredRecipeSearch {
                 !cuisine.equals(recipe.path("cuisine").asString())
             ) continue;
             if (recipe.path("level").asInt() > body.path("level").asInt()) continue;
-            if (previous.contains(key(recipe.path("name").asString()))) continue;
+            String recipeName = recipe.path("name").asString();
+            if (
+                previous.contains(key(recipeName)) || previous.contains(DishKey.of(recipeName))
+            ) continue;
             if (
                 diet.equals("lowcal") &&
                 (!recipe.has("calories") || recipe.path("calories").asInt() > 500)
@@ -141,7 +155,8 @@ class StoredRecipeSearch {
                 .thenComparing(r -> r.path("id").asString())
         );
         var unique = new LinkedHashMap<String, ObjectNode>();
-        for (var recipe : matches) unique.putIfAbsent(recipe.path("menuKey").asString(), recipe);
+        // The same dish in other words ("계란찜" / "달걀찜") is listed once.
+        for (var recipe : matches) unique.putIfAbsent(dish(recipe.path("name").asString()), recipe);
         var result = unique.values().stream().limit(count).toList();
         return Map.of(
             "recipes",

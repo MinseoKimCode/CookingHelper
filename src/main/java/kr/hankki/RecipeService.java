@@ -53,7 +53,7 @@ class RecipeService {
     }
 
     private String normalize(String name) {
-        return names.path("aliases").path(name.trim()).asString(name.trim());
+        return IngredientNames.canonical(name);
     }
 
     private Set<String> list(JsonNode array) {
@@ -126,7 +126,10 @@ class RecipeService {
             "추가구입허용개수",
             extras
         );
-        String priority = body.path("priorityIngredient").asString("");
+        // Compared like the fridge list, so "계란" as the priority matches the fridge's "달걀".
+        String priority = body.path("priorityIngredient").asString("").isBlank()
+            ? ""
+            : normalize(body.path("priorityIngredient").asString());
         if (
             !priority.isEmpty() && (!owned.contains(priority) || blocked.contains(priority))
         ) throw bad();

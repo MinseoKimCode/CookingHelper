@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { sameIngredient } from '../ingredientNames';
 import { Text, View } from 'react-native';
 import { useApp } from '../state/AppProvider';
 import { api } from '../services/api';
@@ -135,8 +136,8 @@ export function Consumption({ recipe, finish }: { recipe: Recipe; finish: () => 
   const [amounts, setAmounts] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       stock.map((item) => {
-        const matches = [...recipe.ingredients, ...recipe.seasonings].filter(
-          (row) => row.name === item.name,
+        const matches = [...recipe.ingredients, ...recipe.seasonings].filter((row) =>
+          sameIngredient(row.name, item.name),
         );
         const amount = matches.reduce((sum, row) => sum + row.amount, 0);
         return [

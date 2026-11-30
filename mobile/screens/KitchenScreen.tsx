@@ -13,6 +13,7 @@ import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
 import { ingredientInfo } from '../ingredientInfo';
+import { ingredientSet, uniqueIngredients } from '../ingredientNames';
 import { colors, ui } from '../theme';
 import { dietOptions, type VideoAnalysis } from '../types';
 
@@ -165,7 +166,10 @@ function ShoppingList() {
               onPress={() => {
                 const names = bought.map((item) => item.name);
                 app.updateSettings({
-                  ingredients: [...new Set([...app.settings.ingredients, ...names])].slice(0, 60),
+                  ingredients: uniqueIngredients([...app.settings.ingredients, ...names]).slice(
+                    0,
+                    60,
+                  ),
                   shopping: open,
                 });
                 app.setNotice(`${names.length}개 재료를 냉장고에 넣었어요.`);
@@ -218,7 +222,8 @@ function VideoShopping() {
         }
       : null,
   );
-  const owned = new Set([...app.settings.ingredients, ...app.settings.pantry]);
+  // Compared by ingredient: "계란" in the fridge covers the video's "달걀".
+  const owned = ingredientSet([...app.settings.ingredients, ...app.settings.pantry]);
   async function analyze() {
     active.current?.abort();
     const controller = new AbortController();
