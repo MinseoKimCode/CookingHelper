@@ -1,4 +1,8 @@
-"""Private service for Spring Boot only: YOLO photo detection (/detect) and voice (/tts)."""
+"""Private service for Spring Boot only: photo ingredient detection (/detect) and voice (/tts).
+
+The folder and service keep the name "yolo" from the first model; detection now uses torchvision
+(BSD-3-Clause), see detector.py.
+"""
 
 import asyncio
 import hmac
@@ -16,7 +20,8 @@ from detector import Detector, INGREDIENTS, InvalidPhoto, MAX_BYTES, open_photo
 
 LOG = logging.getLogger("hankki.yolo")
 ROOT = Path(__file__).resolve().parent
-os.environ.setdefault("YOLO_CONFIG_DIR", str(ROOT / ".config"))
+# Detection weights are cached here (the Docker image sets TORCH_HOME and fetches them at build).
+os.environ.setdefault("TORCH_HOME", str(ROOT / "models"))
 KEY = os.environ.get("YOLO_API_KEY", "")
 LOCK = threading.Lock()
 
@@ -24,8 +29,7 @@ LOCK = threading.Lock()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.detector = Detector(
-        os.environ.get("YOLO_MODEL", str(ROOT / "models" / "yolo11n.pt")),
-        float(os.environ.get("YOLO_CONFIDENCE", "0.35")),
+        float(os.environ.get("DETECT_CONFIDENCE", os.environ.get("YOLO_CONFIDENCE", "0.35"))),
     )
     yield
 

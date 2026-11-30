@@ -26,6 +26,8 @@ class Community {
     static final int LIKES_PER_ADDRESS = 3;
     private final Moderation moderation;
     private final RequestLimits limits;
+    /** Posts and comments written while signed in belong to that account on every device. */
+    private final FirebaseTokens tokens;
 
     Community(
         ObjectMapper json,
@@ -33,8 +35,10 @@ class Community {
         Moderation moderation,
         RequestLimits limits,
         ServerFiles serverFiles,
+        FirebaseTokens tokens,
         @Value("${COMMUNITY_STORAGE:.community}") String directory
     ) {
+        this.tokens = tokens;
         this.limits = limits;
         this.json = json;
         this.database = database;
@@ -58,11 +62,42 @@ class Community {
         store().save(post.path("id").asString(), post);
     }
 
+    /** The signed-in account of this request, checked once per request. */
+    private String uid() {
+        var attributes =
+            org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (
+            !(attributes instanceof
+                org.springframework.web.context.request.ServletRequestAttributes servlet)
+        ) return "";
+        var request = servlet.getRequest();
+        if (request.getAttribute("hankki.uid") instanceof String cached) return cached;
+        String uid = tokens.uid(request).orElse("");
+        request.setAttribute("hankki.uid", uid);
+        return uid;
+    }
+
+    private boolean ownedByAccount(JsonNode resource) {
+        String uid = uid();
+        return !uid.isEmpty() && uid.equals(resource.path("ownerUid").asString(""));
+    }
+
+    /** The author's account, or the device that holds the post's owner token. */
+    private void requireOwner(JsonNode resource, JsonNode body) {
+        if (!ownedByAccount(resource)) Ownership.require(resource, body);
+    }
+
     private ObjectNode view(ObjectNode post, String viewer, boolean detail) {
         var result = post.deepCopy();
         result.remove("ownerHash");
         result.remove("likeSources");
-        for (var item : result.path("comments")) ((ObjectNode) item).remove("ownerHash");
+        result.put("mine", ownedByAccount(post));
+        result.remove("ownerUid");
+        for (var item : result.path("comments")) {
+            ((ObjectNode) item).put("mine", ownedByAccount(item));
+            ((ObjectNode) item).remove("ownerHash");
+            ((ObjectNode) item).remove("ownerUid");
+        }
         var likes = result.remove("likes");
         boolean liked = false;
         for (var like : likes) if (like.asString().equals(viewer)) liked = true;
@@ -158,6 +193,7 @@ class Community {
             .put("content", field(data, "content", 1200));
         String ownerToken = Ownership.issue();
         post.put("ownerHash", Ownership.hash(ownerToken));
+        if (!uid().isEmpty()) post.put("ownerUid", uid());
         post.putArray("likes");
         post.putArray("comments");
         String image = id + ".image";
@@ -191,9 +227,11 @@ class Community {
         var post = read(id);
         String ownerToken = Ownership.issue();
         String commentId = UUID.randomUUID().toString();
-        ((ArrayNode) post.get("comments"))
+        var added = ((ArrayNode) post.get("comments"))
             .addObject()
-            .put("ownerHash", Ownership.hash(ownerToken))
+            .put("ownerHash", Ownership.hash(ownerToken));
+        if (!uid().isEmpty()) added.put("ownerUid", uid());
+        added
             .put("id", commentId)
             .put("createdAt", Instant.now().toString())
             .put("author", field(data, "author", 24))
@@ -253,7 +291,7 @@ class Community {
         @RequestBody JsonNode body
     ) throws IOException {
         var post = read(id);
-        Ownership.require(post, body);
+        requireOwner(post, body);
         String title = field(body, "title", 80),
             content = field(body, "content", 1200);
         post.put("title", title).put("content", content).put("updatedAt", Instant.now().toString());
@@ -266,7 +304,7 @@ class Community {
         @PathVariable String id,
         @RequestBody JsonNode body
     ) throws IOException {
-        Ownership.require(read(id), body);
+        requireOwner(read(id), body);
         remove(id, "");
         return Map.of("deleted", true);
     }
@@ -285,7 +323,7 @@ class Community {
     ) throws IOException {
         var post = read(id);
         var item = findComment(post, commentId);
-        Ownership.require(item, body);
+        requireOwner(item, body);
         item.put("content", field(body, "content", 400)).put("updatedAt", Instant.now().toString());
         revise(post);
         return view(post, body.path("viewer").asString(""), true);
@@ -298,7 +336,7 @@ class Community {
         @RequestBody JsonNode body
     ) throws IOException {
         var post = read(id);
-        Ownership.require(findComment(post, commentId), body);
+        requireOwner(findComment(post, commentId), body);
         removeComment(post, commentId);
         return view(post, body.path("viewer").asString(""), true);
     }
@@ -309,6 +347,40 @@ class Community {
             commentId.equals(comments.get(i).path("id").asString())
         ) comments.remove(i);
         revise(post);
+    }
+
+    /**
+     * Deleting an account takes its posts and comments with it (the app calls this before it
+     * deletes the sign-in). Posts written before accounts existed belong to devices, not accounts.
+     */
+    @PostMapping("/mine/delete")
+    synchronized Map<String, Integer> deleteMine() throws IOException {
+        String uid = uid();
+        if (uid.isEmpty()) throw new ResponseStatusException(
+            HttpStatus.UNAUTHORIZED,
+            "로그인이 필요해요."
+        );
+        int posts = 0,
+            comments = 0;
+        for (String id : store().ids(null, Integer.MAX_VALUE)) {
+            var post = store().read(id);
+            if (post == null) continue;
+            if (uid.equals(post.path("ownerUid").asString(""))) {
+                remove(id, "");
+                posts++;
+                continue;
+            }
+            var list = (ArrayNode) post.get("comments");
+            int before = list.size();
+            for (int i = list.size() - 1; i >= 0; i--) if (
+                uid.equals(list.get(i).path("ownerUid").asString(""))
+            ) list.remove(i);
+            if (list.size() != before) {
+                comments += before - list.size();
+                revise(post);
+            }
+        }
+        return Map.of("posts", posts, "comments", comments);
     }
 
     synchronized void remove(String id, String commentId) throws IOException {

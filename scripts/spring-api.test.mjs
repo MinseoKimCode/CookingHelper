@@ -849,11 +849,12 @@ test('YouTube search and channels come from the Data API with statistics', async
     videos.map((v) => [v.id, v.views, v.seconds, v.captions, v.recipeReady]),
     [
       ['aaaaaaaaaaa', 120, 330, false, true],
-      ['bbbbbbbbbbb', 900, 330, true, true],
+      // Captions alone no longer make a video convertible: only the description is read.
       ['ddddddddddd', 120, 330, false, false],
+      ['bbbbbbbbbbb', 900, 330, true, false],
     ],
   );
-  // The home preview asks for convertible videos only: description recipe or captions.
+  // The home preview asks for convertible videos only: a recipe in the description.
   const ready = (
     await (
       await fetch(`${base}/api/youtube/videos?q=${encodeURIComponent('집밥')}&ready=true&max=2`)
@@ -861,7 +862,7 @@ test('YouTube search and channels come from the Data API with statistics', async
   ).videos;
   assert.deepEqual(
     ready.map((v) => v.id),
-    ['aaaaaaaaaaa', 'bbbbbbbbbbb'],
+    ['aaaaaaaaaaa'],
   );
   assert.ok(
     fixture.youtube.some((call) => call.includes('maxResults=6')),
@@ -903,7 +904,8 @@ test('a YouTube video becomes one reviewed catalog recipe, analysed only once', 
   assert.equal(concurrent.recipe.id, first.recipe.id);
   assert.equal(first.reused, false);
   assert.equal(fixture.requests.length - before, 2);
-  assert.equal(fixture.watch - watches, 1);
+  // YouTube's terms allow only the API: the watch page and caption tracks are never read.
+  assert.equal(fixture.watch - watches, 0);
   const recipe = first.recipe;
   assert.equal(recipe.source, 'video');
   assert.equal(recipe.video.id, 'ccccccccccc');

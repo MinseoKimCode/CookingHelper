@@ -49,6 +49,8 @@ class CloudStore {
         .connectTimeout(Duration.ofSeconds(10))
         .build();
     private final String documents;
+    /** The Firebase project, from the key or FIREBASE_PROJECT_ID ("" when not configured). */
+    private final String projectId;
     /** "projects/{id}/databases/(default)/documents/", the prefix of every document name. */
     private final String names;
     private final String emulator;
@@ -90,6 +92,7 @@ class CloudStore {
         }
         boolean on = key != null || (!this.emulator.isEmpty() && !project.isEmpty());
         names = "projects/" + project + "/databases/(default)/documents/";
+        this.projectId = project;
         documents = on
             ? (this.emulator.isEmpty()
                   ? "https://firestore.googleapis.com/v1"
@@ -103,6 +106,10 @@ class CloudStore {
             project,
             this.emulator.isEmpty() ? "" : ", emulator " + this.emulator
         );
+    }
+
+    String projectId() {
+        return projectId;
     }
 
     boolean enabled() {

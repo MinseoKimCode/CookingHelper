@@ -4,8 +4,8 @@
 Expo SDK 58 · React Native · TypeScript로 Android, iOS, 웹 화면을 공유합니다.
 Spring Boot API가 AI 호출, 추천 검증, 이미지 생성, 커뮤니티 파일 저장을 담당합니다.
 
-사진 재료 인식은 별도 Python YOLO 서버가 담당합니다. 최초 설치와 실행 방법은
-[YOLO 사진 재료 인식](docs/yolo-recognition.md)을 참고하세요. 기본 모델은
+사진 재료 인식은 별도 Python 탐지 서버(torchvision, BSD 라이선스)가 담당합니다. 최초 설치와 실행 방법은
+[사진 재료 인식](docs/yolo-recognition.md)을 참고하세요. 기본 모델은
 사과·바나나·당근·브로콜리·오렌지를 인식하며, 사진 위 탐지 박스와 결과 선택·수정을 지원합니다.
 
 ## 실행

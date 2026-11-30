@@ -19,7 +19,7 @@
     "test": "node --test scripts/*.test.mjs",
     "pretest:spring": "npm run build:web && npm run build:api",
     "test:spring": "node --test scripts/spring-api.test.mjs",
-    "pretest:e2e": "npm run build:web && npm run build:api",
+    "pretest:e2e": "node scripts/build-e2e.mjs",
     "test:e2e": "playwright test",
     "build:android:apk": "npx eas-cli@latest build --profile preview --platform android",
     "build:ios:device": "npx eas-cli@latest build --profile preview --platform ios",

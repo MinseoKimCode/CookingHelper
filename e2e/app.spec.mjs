@@ -118,6 +118,36 @@ test('장보기 리스트에 추가하고 체크할 수 있다', async ({ page }
   await expect(page.getByText('다 샀어요!', { exact: false })).toBeVisible();
 });
 
+test('냉장고 칩에서 수량·소비기한을 편집하고 다시 열 수 있다', async ({ page }, testInfo) => {
+  await page.goto('/');
+  await addIngredients(page, '달걀, 토마토, 대파');
+  const chip = page.getByRole('button', { name: /^토마토.*눌러서 수정$/ });
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-selected', 'true');
+  await page.getByLabel('수량', { exact: true }).fill('3');
+  await page.getByLabel('단위', { exact: true }).fill('개');
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+  await page.getByLabel('소비기한 (선택)', { exact: true }).fill(today);
+  const save = page.getByRole('button', { name: '저장', exact: true });
+  await save.scrollIntoViewIfNeeded();
+  await expect(save).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('fridge-editor.png') });
+  await save.click();
+  await expect(page.getByText('🚪 먼저 쓸 재료', { exact: true })).toBeVisible();
+  await expect(chip).toHaveAttribute('aria-selected', 'false');
+  await page.reload();
+  await page.getByRole('tab', { name: '내 냉장고' }).click();
+  await chip.click();
+  await expect(page.getByLabel('수량', { exact: true })).toHaveValue('3');
+  await expect(page.getByLabel('소비기한 (선택)', { exact: true })).toHaveValue(today);
+  await page.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(page.getByLabel('수량', { exact: true })).toHaveCount(0);
+  const preferences = page.getByRole('button', { name: /추천 설정/ });
+  await preferences.scrollIntoViewIfNeeded();
+  await expect(preferences).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('fridge-bottom.png') });
+});
+
 test('커뮤니티에 글을 올리고 좋아요·댓글을 남길 수 있다', async ({ page }) => {
   const title = `E2E 후기 ${Date.now()}`;
   await page.goto('/');

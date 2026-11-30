@@ -45,7 +45,7 @@ export function RecognitionResult({
         <Image
           source={{ uri: photo }}
           resizeMode="contain"
-          accessibilityLabel="촬영한 사진과 YOLO 재료 탐지 결과"
+          accessibilityLabel="촬영한 사진과 재료 탐지 결과"
           style={{ position: 'absolute', width: '100%', height: '100%' }}
         />
         {result.detections.map((detection, index) => {

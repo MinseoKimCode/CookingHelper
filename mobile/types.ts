@@ -31,7 +31,7 @@ export interface Detection {
   box: [number, number, number, number];
 }
 export interface Recognition {
-  /** 'openai' only when YOLO found nothing and the server fell back to OpenAI vision. */
+  /** 'yolo' is the local detector (torchvision since 2026-12); 'openai' only when it found nothing and the server fell back to OpenAI vision. */
   provider: 'yolo' | 'openai';
   message?: string;
   ingredients: string[];
@@ -176,12 +176,16 @@ export interface Recommendation {
   message?: string;
 }
 export interface Comment {
+  /** Written by the signed-in account (any device). */
+  mine?: boolean;
   id: string;
   author: string;
   content: string;
   createdAt: string;
 }
 export interface Post {
+  /** Written by the signed-in account (any device). */
+  mine?: boolean;
   ownerToken?: string;
   ownedCommentId?: string;
   id: string;

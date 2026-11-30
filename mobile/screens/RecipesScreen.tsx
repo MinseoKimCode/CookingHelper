@@ -315,7 +315,7 @@ function RecipesScreenContent({
         ? {
             mood: 'scanning',
             title: '영상 속 레시피를 정리하고 있어요',
-            message: '영상 설명과 자막에서 재료와 순서를 찾는 중이에요.',
+            message: '영상 설명에서 재료와 순서를 찾는 중이에요.',
             priority: 90,
           }
         : null,
@@ -625,7 +625,7 @@ function RecipesScreenContent({
         <PageHeader title="유튜브 레시피" onBack={back} />
         <Section
           title="영상 주소로 레시피 만들기"
-          detail="영상 설명과 자막을 읽어 재료·순서를 정리하고, 조회수는 원작자에게 돌아가요"
+          detail="영상 설명을 읽어 재료·순서를 정리하고, 조회수는 원작자에게 돌아가요"
         >
           <TextInput
             accessibilityLabel="유튜브 영상 주소"
@@ -641,7 +641,7 @@ function RecipesScreenContent({
           />
           {needNotes && (
             <Field
-              label="영상 설명이나 자막에서 재료 부분을 붙여넣어 주세요"
+              label="설명에 재료가 없으면 영상을 보며 재료와 순서를 적어 주세요"
               multiline
               maxLength={10000}
               value={videoNotes}
@@ -776,7 +776,7 @@ function RecipesScreenContent({
         {!shown.length && !busy && !generating && rescueVideos.length > 0 && (
           <Section
             title={`유튜브에서 찾은 '${query.trim()}' 영상`}
-            detail="설명이나 자막에 레시피가 있어 바로 정리할 수 있어요"
+            detail="설명에 재료가 적혀 있어 바로 정리할 수 있어요"
           >
             <ScrollView
               horizontal

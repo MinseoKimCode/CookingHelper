@@ -278,7 +278,7 @@ function VideoShopping() {
       />
       {showNotes || !!error || (result && !result.found) ? (
         <Field
-          label="영상 설명 또는 자막 (선택)"
+          label="재료 메모 (설명에 재료가 없을 때)"
           multiline
           maxLength={10000}
           editable={!busy}
@@ -288,7 +288,7 @@ function VideoShopping() {
         />
       ) : (
         <Button small ghost icon="document-text-outline" onPress={() => setShowNotes(true)}>
-          설명·자막 직접 붙여넣기
+          재료 직접 적기
         </Button>
       )}
       <Button

@@ -27,6 +27,7 @@ import {
   type CloudSnapshot,
 } from '../account';
 import * as cloud from '../services/firebase';
+import { community } from '../services/community';
 import { defaultSettings } from '../services/storage';
 import { useAppActions, useKitchen } from './AppProvider';
 
@@ -217,7 +218,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     deleteAccount: async (password) => {
       if (!user) return;
       await writes.current;
-      await friendly(cloud.deleteAccount(user, password));
+      await friendly(cloud.deleteAccount(user, password, () => community.deleteMine()));
       await leave();
     },
     retry: () => {

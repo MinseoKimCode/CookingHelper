@@ -15,16 +15,19 @@ const path = (id: string, comment?: string) =>
 export const community = {
   edit: (
     id: string,
-    ownerToken: string,
+    ownerToken: string | undefined,
     viewer: string,
     content: string,
     title?: string,
     comment?: string,
   ) => request<Post>(`${path(id, comment)}/edit`, { ownerToken, viewer, content, title }),
-  remove: (id: string, ownerToken: string, viewer: string, comment?: string) =>
+  remove: (id: string, ownerToken: string | undefined, viewer: string, comment?: string) =>
     request<Post | { deleted: boolean }>(`${path(id, comment)}/delete`, { ownerToken, viewer }),
   report: (id: string, viewer: string, reason: string, detail: string, comment?: string) =>
     request(`${path(id, comment)}/reports`, { viewer, reason, detail }),
+  /** Every post and comment of the signed-in account, before the account is deleted. */
+  deleteMine: () =>
+    request<{ posts: number; comments: number }>('/api/community/posts/mine/delete', {}),
   reports: (key: string) =>
     request<{ reports: ReportRow[] }>('/api/admin/reports', undefined, undefined, {
       'X-Admin-Key': key,

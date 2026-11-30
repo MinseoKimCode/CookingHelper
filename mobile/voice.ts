@@ -5,6 +5,8 @@ export interface SpokenStep {
   minutes: number;
   heat: string;
   passive?: boolean;
+  /** What to look for before moving on (stepGuide). */
+  tip?: string;
 }
 
 export function stepSpeech(step: SpokenStep, index: number, total: number, instruction?: string) {
@@ -12,6 +14,7 @@ export function stepSpeech(step: SpokenStep, index: number, total: number, instr
   parts.push((instruction || step.text).trim());
   const timing = [step.minutes > 0 ? `약 ${step.minutes}분` : '', step.heat.trim()].filter(Boolean);
   if (timing.length) parts.push(timing.join(', ') + '.');
+  if (step.tip) parts.push(step.tip);
   if (step.passive) parts.push('이 단계는 자리를 비워도 괜찮아요.');
   if (index === total - 1) parts.push('마지막 단계예요.');
   return parts.filter(Boolean).join(' ');

@@ -14,12 +14,14 @@ export function CommunityActions({
   removed,
 }: {
   post: Post;
-  comment?: { id: string; content: string };
+  comment?: { id: string; content: string; mine?: boolean };
   token?: string;
   changed: (post: Post) => void;
   removed: () => void;
 }) {
   const { viewer, setNotice } = useKitchen();
+  // Mine on this device (owner token) or on my account (any device).
+  const own = !!token || !!(comment ? comment.mine : post.mine);
   const [mode, setMode] = useState<'edit' | 'delete' | 'report' | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
@@ -28,11 +30,11 @@ export function CommunityActions({
   async function submit() {
     setBusy(true);
     try {
-      if (mode === 'edit' && token)
+      if (mode === 'edit' && own)
         changed(
           await community.edit(post.id, token, viewer, content.trim(), title.trim(), comment?.id),
         );
-      if (mode === 'delete' && token) {
+      if (mode === 'delete' && own) {
         const result = await community.remove(post.id, token, viewer, comment?.id);
         if ('deleted' in result) removed();
         else changed(result);
@@ -51,7 +53,7 @@ export function CommunityActions({
   return (
     <>
       <View style={ui.row}>
-        {token && (
+        {own && (
           <>
             <Button
               small

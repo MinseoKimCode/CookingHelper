@@ -1,4 +1,4 @@
-# YOLO 사진 재료 인식
+# 사진 재료 인식 (탐지 서버)
 
 한끼의 사진 인식은 OpenAI 대신 Python YOLO 서버를 사용합니다. 촬영 → Spring Boot
 `POST /api/recognize` → YOLO `POST /detect` → 결과 확인 → 재료 추가 순서입니다.
@@ -6,7 +6,10 @@
 
 ## 인식 범위
 
-CPU에서 사전학습된 YOLO11n 탐지 모델(`yolo11n.pt`)을 실행합니다. 기본 모델의 COCO
+CPU에서 torchvision의 사전학습 탐지 모델(Faster R-CNN MobileNetV3-Large FPN)을 실행합니다.
+**라이선스: torchvision과 가중치는 BSD-3-Clause**라 상용 서비스에 그대로 쓸 수 있습니다. 예전에 쓰던
+Ultralytics YOLO11(AGPL-3.0)은 2026-12에 뺐습니다(서버·폴더 이름 `yolo`와 `provider: "yolo"`는 호환을 위해 유지).
+기본 모델의 COCO
 클래스 중 **사과·바나나·당근·브로콜리·오렌지**만 반환합니다. 달걀·양파·토마토 등은
 기본 모델의 탐지 대상이 아니며 직접 추가해야 합니다. 인식 범위를 넓히려면 식재료 모델의
 추가 학습과 클래스 매핑 변경이 필요합니다.
@@ -74,8 +77,7 @@ npm.cmd start
 YOLO_URL=http://127.0.0.1:8001
 YOLO_API_KEY=
 # 필요할 때만 지정합니다. 상대 모델 경로의 기준은 services/yolo입니다.
-# YOLO_MODEL=models/yolo11n.pt
-# YOLO_CONFIDENCE=0.35
+# DETECT_CONFIDENCE=0.35
 # YOLO_HOST=127.0.0.1
 # YOLO_PORT=8001
 ```
@@ -110,6 +112,4 @@ Python API 인증·실패·동시 실행 제한을 검증합니다.
 Node 통합 테스트는 실제 Java 서버와 가짜 추론 서버로 연결·인증·오류·응답 검증을 수행하며
 실제 모델을 실행하지 않습니다. 실제 탐지 품질은 YOLO 서버와 촬영 사진으로 별도 확인합니다.
 
-참고: [YOLO11](https://docs.ultralytics.com/models/yolo11/),
-[추론 결과](https://docs.ultralytics.com/modes/predict/),
-[COCO 클래스](https://docs.ultralytics.com/datasets/detect/coco/).
+참고: [torchvision 탐지 모델](https://pytorch.org/vision/stable/models.html#object-detection), [COCO 클래스](https://cocodataset.org/#explore).

@@ -24,9 +24,6 @@ class VideoApi {
     private static final Pattern URL = Pattern.compile(
         "https?://(?:(?:www\\.|m\\.)?youtube\\.com/(?:watch\\?(?:[^#\\s]*&)?v=|shorts/|live/)|youtu\\.be/)([A-Za-z0-9_-]{11})(?:[?&#][^\\s]*)?"
     );
-    private static final Pattern DESCRIPTION = Pattern.compile(
-        "\"shortDescription\":(\"(?:\\\\.|[^\"\\\\])*\")"
-    );
     private final HttpClient http = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(5))
         .followRedirects(HttpClient.Redirect.NORMAL)
@@ -93,81 +90,15 @@ class VideoApi {
         }
     }
 
-    private String watch(Video video) {
-        try {
-            var request = HttpRequest.newBuilder(URI.create(web + "/watch?v=" + video.id()))
-                .timeout(Duration.ofSeconds(10))
-                .header("Accept-Language", "ko-KR,ko;q=0.9")
-                .header("User-Agent", "Mozilla/5.0 (compatible; HankkiRecipeHelper/1.0)")
-                .GET()
-                .build();
-            var response = http.send(
-                request,
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
-            );
-            return response.statusCode() == 200 ? response.body() : "";
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return "";
-        } catch (java.io.IOException e) {
-            return "";
-        }
-    }
-
-    /** Best effort: the public watch page carries the creator's description, which often lists the ingredients. */
-    private String description(String html) {
-        try {
-            var match = DESCRIPTION.matcher(html);
-            if (!match.find()) return "";
-            String text = ai.json.readTree(match.group(1)).asString("");
-            return text.length() > 8000 ? text.substring(0, 8000) : text;
-        } catch (tools.jackson.core.JacksonException e) {
-            return "";
-        }
-    }
-
-    /** Best effort: Korean (or first) caption track of a public video, as plain text. */
-    private String captions(String html) {
-        try {
-            int at = html.indexOf("\"captionTracks\":");
-            if (at < 0) return "";
-            JsonNode tracks;
-            try (
-                var parser = ai.json.createParser(
-                    html.substring(at + "\"captionTracks\":".length())
-                )
-            ) {
-                tracks = parser.readValueAsTree();
-            }
-            String base = "";
-            for (var track : tracks)
-                if (base.isEmpty() || "ko".equals(track.path("languageCode").asString(""))) base =
-                    track.path("baseUrl").asString("");
-            if (
-                !base.startsWith(web + "/") && !base.startsWith("https://www.youtube.com/")
-            ) return "";
-            var body = http
-                .send(
-                    HttpRequest.newBuilder(URI.create(base + "&fmt=json3"))
-                        .timeout(Duration.ofSeconds(10))
-                        .GET()
-                        .build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)
-                )
-                .body();
-            var text = new StringBuilder();
-            for (var event : ai.json.readTree(body).path("events"))
-                for (var seg : event.path("segs")) {
-                    text.append(seg.path("utf8").asString(""));
-                    if (text.length() > 12000) return text.substring(0, 12000);
-                }
-            return text.toString().replace('\n', ' ');
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return "";
-        } catch (Exception e) {
-            return "";
-        }
+    /**
+     * The creator's description through the official YouTube Data API, or "" without an API key.
+     * The app does not read YouTube pages or caption tracks: YouTube's terms only allow the API.
+     */
+    private String officialDescription(Video video) {
+        return youtube
+            .video(video.id())
+            .map(v -> v.path("description").asString(""))
+            .orElse("");
     }
 
     /**
@@ -221,15 +152,11 @@ class VideoApi {
                 .put("thumbnail", "https://i.ytimg.com/vi/" + video.id() + "/hqdefault.jpg")
         );
         String description = info.path("description").asString("");
-        String html = notes.isEmpty() ? watch(video) : "";
-        if (description.isEmpty()) description = description(html);
         info.remove("description");
-        String text = notes.isEmpty()
-            ? (description + "\n[자막]\n" + captions(html)).trim()
-            : notes;
-        if (text.replace("[자막]", "").isBlank()) throw new ResponseStatusException(
+        String text = notes.isEmpty() ? description.trim() : notes;
+        if (text.isBlank()) throw new ResponseStatusException(
             HttpStatus.UNPROCESSABLE_ENTITY,
-            "영상에서 설명이나 자막을 찾지 못했어요. 영상의 재료 부분을 붙여넣어 주세요."
+            "영상 설명에 재료가 없어요. 영상을 보며 재료와 순서를 적어 붙여넣어 주세요."
         );
         var recipe = recipes.fromVideo(
             info,
@@ -243,7 +170,7 @@ class VideoApi {
         );
         if (recipe.isEmpty()) throw new ResponseStatusException(
             HttpStatus.UNPROCESSABLE_ENTITY,
-            "영상 설명과 자막에서 레시피를 정리하지 못했어요. 재료와 순서가 담긴 부분을 붙여넣어 주세요."
+            "영상 설명에서 레시피를 정리하지 못했어요. 재료와 순서를 적어 붙여넣어 주세요."
         );
         return Map.of("recipe", recipe.get(), "reused", false);
     }
@@ -253,7 +180,7 @@ class VideoApi {
         var video = meta(body.path("url").asString(""));
         String notes = body.path("notes").asString("").trim();
         if (notes.length() > 10000) throw RecipeService.bad();
-        String description = notes.isEmpty() ? description(watch(video)) : notes;
+        String description = notes.isEmpty() ? officialDescription(video) : notes;
         var item = Map.of(
             "type",
             "object",
@@ -341,7 +268,7 @@ class VideoApi {
         ) result.put("servings", 0);
         if (!found) result.put(
             "message",
-            "영상 설명에서 재료를 찾지 못했어요. 영상의 재료 부분이나 자막을 붙여넣고 다시 분석해주세요."
+            "영상 설명에서 재료를 찾지 못했어요. 영상을 보며 재료를 적어 붙여넣고 다시 분석해주세요."
         );
         stats.recordChannel(
             video.author(),

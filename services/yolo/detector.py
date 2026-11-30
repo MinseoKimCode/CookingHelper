@@ -1,9 +1,8 @@
-"""COCO ingredient detection. Model loading is explicit so tests need no weights."""
+"""COCO ingredient detection (torchvision, BSD-3-Clause). Model loading is explicit so tests need no weights."""
 
 import io
 import math
 import warnings
-from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -70,26 +69,40 @@ def format_detections(names, rows, width: int, height: int, confidence: float):
 
 
 class Detector:
-    def __init__(self, model_path: str, confidence: float = 0.35):
-        from ultralytics import YOLO
+    """Faster R-CNN MobileNetV3-Large FPN from torchvision, trained on COCO.
+
+    torchvision and its weights are BSD-3-Clause licensed, so the service can run commercially
+    without publishing its source (Ultralytics YOLO is AGPL-3.0). The weights (~75MB) download to
+    TORCH_HOME the first time; the Docker image fetches them at build time.
+    """
+
+    def __init__(self, confidence: float = 0.35):
+        import torch
+        from torchvision.models import detection
 
         if not 0 < confidence <= 1:
-            raise ValueError("YOLO_CONFIDENCE must be greater than 0 and at most 1")
-        path = Path(model_path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.model = YOLO(str(path))
-        self.confidence = confidence
-        self.classes = [key for key, name in self.model.names.items() if name in INGREDIENTS]
-        if not self.classes:
+            raise ValueError("DETECT_CONFIDENCE must be greater than 0 and at most 1")
+        torch.set_num_threads(1)
+        weights = detection.FasterRCNN_MobileNet_V3_Large_FPN_Weights.DEFAULT
+        self.model = detection.fasterrcnn_mobilenet_v3_large_fpn(
+            weights=weights, box_score_thresh=confidence
+        ).eval()
+        self.transform = weights.transforms()
+        self.names = dict(enumerate(weights.meta["categories"]))
+        if not any(name in INGREDIENTS for name in self.names.values()):
             raise ValueError("This model has no supported COCO ingredient classes")
-        # Initialize the predictor at startup, rather than during the first phone request.
+        self.confidence = confidence
+        self.torch = torch
+        # Initialize at startup, rather than during the first phone request.
         self.detect(Image.new("RGB", (640, 640)))
 
     def detect(self, photo: Image.Image):
-        result = self.model.predict(
-            source=photo, conf=self.confidence, classes=self.classes,
-            imgsz=640, max_det=40, device="cpu", verbose=False,
-            save=False,
-        )[0]
-        rows = [] if result.boxes is None else result.boxes.data.cpu().tolist()
-        return format_detections(self.model.names, rows, photo.width, photo.height, self.confidence)
+        with self.torch.inference_mode():
+            out = self.model([self.transform(photo)])[0]
+        rows = [
+            [*box, score, label]
+            for box, score, label in zip(
+                out["boxes"].tolist(), out["scores"].tolist(), out["labels"].tolist()
+            )
+        ]
+        return format_detections(self.names, rows, photo.width, photo.height, self.confidence)

@@ -1,12 +1,8 @@
-# YOLO photo recognition service, deployed separately from the Spring Boot container.
+# Photo ingredient detection service, deployed separately from the Spring Boot container.
 # Build from this folder:  docker build -t hankki-yolo services/yolo
 # Spring Boot reaches it through YOLO_URL; set the same YOLO_API_KEY on both services.
+# The detector is torchvision's Faster R-CNN MobileNetV3 (BSD-3-Clause), not Ultralytics YOLO (AGPL-3.0).
 FROM python:3.12-slim
-
-# OpenCV (pulled in by ultralytics) needs these shared libraries even without a display.
-RUN apt-get update \
-  && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
-  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 # CPU-only torch keeps the image ~1GB smaller than the default CUDA build.
@@ -15,13 +11,12 @@ RUN pip install --no-cache-dir torch==2.15.0 torchvision==0.29.2 \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-ENV YOLO_CONFIG_DIR=/app/.config \
-    YOLO_MODEL=/app/models/yolo11n.pt \
+ENV TORCH_HOME=/app/models \
     OMP_NUM_THREADS=1 \
     PYTHONUNBUFFERED=1
-COPY app.py detector.py ./
 # Download the official weights at build time, so a cold start does not fetch them.
-RUN python -c "from ultralytics import YOLO; YOLO('/app/models/yolo11n.pt')"
+RUN python -c "from torchvision.models import detection as d; d.fasterrcnn_mobilenet_v3_large_fpn(weights=d.FasterRCNN_MobileNet_V3_Large_FPN_Weights.DEFAULT)"
+COPY app.py detector.py ./
 
 EXPOSE 8001
 # Hosting platforms (Render, Koyeb, Hugging Face) pass the port in PORT.

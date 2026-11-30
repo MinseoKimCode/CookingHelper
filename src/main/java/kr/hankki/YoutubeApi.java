@@ -155,9 +155,9 @@ class YoutubeApi {
                 .put("likes", item.path("statistics").path("likeCount").asLong(0))
                 .put("seconds", seconds)
                 .put("captions", captions)
-                // A recipe can be made from a description listing ingredients or from captions;
-                // most Shorts have neither.
-                .put("recipeReady", described || captions);
+                // Only the description is read (through this API): captions are not fetched, so a
+                // video is recipe-ready when its description lists ingredients.
+                .put("recipeReady", described);
         }
         return result;
     }

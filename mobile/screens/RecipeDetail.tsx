@@ -30,6 +30,7 @@ import {
 } from '../recipeTools';
 import { colors, radius, ui } from '../theme';
 import { cuisineOptions, levelLabels, type Ingredient, type Recipe } from '../types';
+import { guideSteps, stepMeta, type GuidedStep } from '../stepGuide';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => undefined);
 function amountText(item: Ingredient, metric: boolean) {
@@ -228,6 +229,12 @@ const jumps: { value: SectionKey; label: string }[] = [
   { value: 'faq', label: 'FAQ' },
 ];
 
+/** "재료 손질은" / "끓이기는": the particle that fits the last syllable. */
+function withParticle(word: string, consonant: string, vowel: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return word + (code >= 0 && code <= 11171 && code % 28 ? consonant : vowel);
+}
+
 export function RecipeDetail({
   recipe: supplied,
   onClose,
@@ -255,7 +262,9 @@ export function RecipeDetail({
   const [servings, setServings] = useState(original.servings);
   const [metric, setMetric] = useState(false);
   // Every amount on this screen, the shopping list and the stock deduction follow the chosen servings.
-  const recipe = useMemo<Recipe>(
+  // Steps read like a cook beside you (stepGuide): friendly wording, heat in words, honest time.
+  const guided = useMemo(() => guideSteps(original), [original]);
+  const scaled = useMemo<Recipe>(
     () =>
       servings === original.servings
         ? original
@@ -276,6 +285,10 @@ export function RecipeDetail({
             })),
           },
     [original, servings],
+  );
+  const recipe = useMemo<Omit<Recipe, 'steps'> & { steps: GuidedStep[] }>(
+    () => ({ ...scaled, steps: guided }),
+    [scaled, guided],
   );
   const [cooking, setCooking] = useState(false);
   const [step, setStep] = useState(0);
@@ -298,8 +311,11 @@ export function RecipeDetail({
     cooking && current ? `${step}:${current.title}:${instructions[step] || ''}` : '',
     2600,
   );
+  // A step with no real time lets the cook pick one; the choice resets on the next step.
+  const [pickedMinutes, setPickedMinutes] = useState(0);
+  useEffect(() => setPickedMinutes(0), [step]);
   const { remaining, running, alertStatus, toggleTimer, stopTimer } = useCookingTimer({
-    minutes: current?.minutes || 0,
+    minutes: current?.minutes || pickedMinutes,
     step,
     active: cooking && phase === 'cooking',
     title: recipe.name + ' / ' + (current?.title || ''),
@@ -308,6 +324,8 @@ export function RecipeDetail({
       voice.announce(timerDoneSpeech);
     },
   });
+  // Only a timer that was set can be "done"; a step with no time starts at 0:00.
+  const timeUp = (current?.minutes || pickedMinutes) > 0 && remaining === 0;
   const [explanation, setExplanation] = useState(recipe.reason);
   const [explaining, setExplaining] = useState(false);
   const [imageError, setImageError] = useState(false);
@@ -332,19 +350,19 @@ export function RecipeDetail({
         }
       : cooking
         ? {
-            mood: remaining === 0 ? 'happy' : 'cooking',
-            title:
-              remaining === 0
-                ? '시간이 됐어요! 익힘 상태를 확인해봐요'
-                : `함께 요리해요 · ${step + 1}/${recipe.steps.length}단계`,
-            message:
-              remaining === 0
-                ? '시간은 참고용이에요. 음식이 충분히 익었는지 확인한 뒤 다음 단계로 넘어가요.'
-                : current?.passive
-                  ? `${current.title}는 자리를 비워도 되는 단계예요. 타이머를 켜두고 다른 준비를 해도 좋아요.`
-                  : running
-                    ? `${current?.title || '현재 단계'}를 진행하고 있어요. 타이머를 보며 실제 익힘 상태도 살펴봐요.`
-                    : `${current?.title || '현재 단계'}부터 해볼까요? 준비되면 타이머를 시작해주세요.`,
+            mood: timeUp ? 'happy' : 'cooking',
+            title: timeUp
+              ? '시간이 됐어요! 익힘 상태를 확인해봐요'
+              : `함께 요리해요 · ${step + 1}/${recipe.steps.length}단계`,
+            message: timeUp
+              ? '시간은 참고용이에요. 음식이 충분히 익었는지 확인한 뒤 다음 단계로 넘어가요.'
+              : current?.passive
+                ? `${withParticle(current.title, '은', '는')} 자리를 비워도 되는 단계예요. 타이머를 켜두고 다른 준비를 해도 좋아요.`
+                : running
+                  ? `${withParticle(current?.title || '이번 단계', '을', '를')} 하고 있어요. 타이머를 보며 실제 익힘 상태도 같이 살펴봐요.`
+                  : current?.minutes
+                    ? `${current.title}부터 해볼까요? 준비되면 타이머를 시작해 주세요.`
+                    : `${current?.title || '이번 단계'}부터 해볼까요? 시간보다 재료 상태를 보면서 천천히 해요.`,
             priority: 60,
           }
         : {
@@ -513,7 +531,11 @@ export function RecipeDetail({
         </View>
         <View style={ui.card}>
           <Text style={{ fontSize: 14, color: colors.green, fontWeight: '700' }}>
-            STEP {step + 1}
+            {step === 0
+              ? '첫 단계예요, 천천히 시작해요'
+              : last
+                ? '마지막 단계예요, 거의 다 왔어요!'
+                : `${step + 1}단계 · 잘하고 있어요`}
             {current.passive ? '  ·  ☕ 자리를 비워도 돼요' : ''}
           </Text>
           {/* The monster explains the step itself, through a speech bubble. */}
@@ -545,38 +567,69 @@ export function RecipeDetail({
                     ))}
                   </View>
                 )}
-                <Text style={ui.muted}>
-                  약 {current.minutes}분 · {current.heat}
-                </Text>
+                <Text style={ui.muted}>{stepMeta(current)}</Text>
+                {!!current.tip && (
+                  <View style={{ backgroundColor: colors.light, borderRadius: 10, padding: 10 }}>
+                    <Text style={[ui.text, { fontSize: 14, lineHeight: 21, color: colors.ink }]}>
+                      👀 {current.tip}
+                    </Text>
+                  </View>
+                )}
               </SpeechBubble>
             </View>
           </View>
           <Text style={[ui.muted, { textAlign: 'center' }]}>
-            {current.minutes > 0 && remaining === 0
+            {timeUp
               ? '시간이 됐어요! 익었는지 같이 확인해봐요.'
               : running
-                ? '타이머를 보면서 같이 저어볼게요.'
+                ? '타이머가 돌아가는 동안 옆에서 상태를 같이 봐요.'
                 : voice.speaking
                   ? '이번 단계를 읽어드리고 있어요.'
-                  : '준비되면 타이머를 시작해요.'}
+                  : current.minutes > 0
+                    ? '준비되면 타이머를 시작해요.'
+                    : '시간보다 재료 상태를 보면서 해요. 다 되면 다음 단계를 눌러 주세요.'}
           </Text>
         </View>
         <View style={[ui.card, { alignItems: 'center' }]}>
-          <Text
-            accessibilityRole="timer"
-            style={{
-              fontSize: 52,
-              fontVariant: ['tabular-nums'],
-              fontWeight: '300',
-              color: colors.ink,
-            }}
-          >
-            {String(Math.floor(remaining / 60)).padStart(2, '0')}:
-            {String(remaining % 60).padStart(2, '0')}
-          </Text>
-          <Button secondary icon={running ? 'pause' : 'play'} onPress={toggleTimer}>
-            {running ? '일시 정지' : remaining ? '타이머 시작' : '다시 시작'}
-          </Button>
+          {!current.minutes && (
+            <View style={{ alignItems: 'center', gap: 8 }}>
+              <Text style={ui.muted}>타이머가 필요하면 골라 주세요</Text>
+              <View style={ui.row}>
+                {[1, 3, 5, 10].map((minutes) => (
+                  <Button
+                    key={minutes}
+                    small
+                    secondary={pickedMinutes !== minutes}
+                    onPress={() => {
+                      stopTimer();
+                      setPickedMinutes(minutes);
+                    }}
+                  >
+                    {`${minutes}분`}
+                  </Button>
+                ))}
+              </View>
+            </View>
+          )}
+          {(current.minutes > 0 || pickedMinutes > 0) && (
+            <>
+              <Text
+                accessibilityRole="timer"
+                style={{
+                  fontSize: 52,
+                  fontVariant: ['tabular-nums'],
+                  fontWeight: '300',
+                  color: colors.ink,
+                }}
+              >
+                {String(Math.floor(remaining / 60)).padStart(2, '0')}:
+                {String(remaining % 60).padStart(2, '0')}
+              </Text>
+              <Button secondary icon={running ? 'pause' : 'play'} onPress={toggleTimer}>
+                {running ? '일시 정지' : remaining ? '타이머 시작' : '다시 시작'}
+              </Button>
+            </>
+          )}
           <Text style={[ui.muted, { fontSize: 12, textAlign: 'center' }]}>
             {alertStatus || '조리 중에는 화면이 꺼지지 않도록 유지해요.'}
           </Text>
@@ -945,9 +998,10 @@ export function RecipeDetail({
                 <Text style={[ui.label, { fontSize: 16 }]}>{item.title}</Text>
                 <Text style={ui.text}>{item.text}</Text>
                 <Text style={ui.muted}>
-                  {item.minutes}분 · {item.heat}
+                  {stepMeta(item)}
                   {item.passive ? '  ·  ☕ 자리를 비워도 돼요' : ''}
                 </Text>
+                {!!item.tip && <Text style={[ui.muted, { fontSize: 13 }]}>👀 {item.tip}</Text>}
               </View>
             </View>
           ))}

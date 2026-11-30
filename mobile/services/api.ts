@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { idToken } from './firebase';
 import type {
   CatalogRow,
   Channel,
@@ -57,10 +58,13 @@ export async function request<T>(
   if (signal?.aborted) controller.abort();
   const timeout = setTimeout(abort, 330000); // Generation + independent review can each take 150s.
   try {
+    // Signed in: the server knows the account (community posts follow it across devices).
+    const token = await idToken().catch(() => null);
     const response = await fetch(`${API_URL}${path}`, {
       method: data === undefined ? 'GET' : 'POST',
       headers: {
         ...(data === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
       body: data === undefined ? undefined : JSON.stringify(data),

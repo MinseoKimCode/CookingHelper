@@ -13,15 +13,26 @@ export const localToday = () => {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-/** D-day state of a stock row: expired, soon (≤ 3 days), later, or no date. */
+/** D-day state of a stock row: expired, urgent (≤ 3 days), this week, later, or no date. */
 export function freshness(item: Stock | undefined, today: string) {
   if (!item?.expires) return null;
-  if (item.expires < today) return { label: '지남', tone: colors.muted, urgent: true };
+  if (item.expires < today)
+    return {
+      label: '지남',
+      tone: colors.muted,
+      urgent: true,
+      soon: true,
+      days: -1,
+      words: '지났어요',
+    };
   const days = daysUntil(item.expires, today);
   return {
     label: days === 0 ? 'D-DAY' : `D-${days}`,
-    tone: days <= 3 ? colors.danger : colors.green,
+    tone: days <= 3 ? colors.danger : days <= 7 ? colors.amber : colors.green,
     urgent: days <= 3,
+    soon: days <= 7,
+    days,
+    words: days === 0 ? '오늘까지' : days === 1 ? '내일까지' : `${days}일 남음`,
   };
 }
 
@@ -102,8 +113,58 @@ export function FridgeStrip({
 }
 
 /**
- * The fridge: ingredient tiles on shelves by type, each with its emoji, quantity
- * and D-day. Tapping a tile selects it so the editor below can open.
+ * "Use first", like the door shelf where things that must go soon are kept: the ingredients
+ * closest to their date, a line from the cook and one tap to find a dish that uses them.
+ */
+function DoorShelf({ names, stock }: { names: string[]; stock: Stock[] }) {
+  const app = useRecipeBrowser();
+  const today = localToday();
+  const items = names
+    .map((name) => {
+      const row = stock.find((entry) => entry.name === name);
+      return { name, row, fresh: freshness(row, today), emoji: ingredientInfo(name).emoji };
+    })
+    .filter((item) => item.fresh?.soon)
+    .sort((a, b) => (a.row!.expires < b.row!.expires ? -1 : 1))
+    .slice(0, 3);
+  if (!items.length) return null;
+  const usable = items.find((item) => item.fresh!.days >= 0);
+  const expired = items.find((item) => item.fresh!.days < 0);
+  const line = usable
+    ? `${usable.name}부터 써볼까요? ${usable.fresh!.days <= 1 ? '오늘 메뉴로 딱이에요.' : '이번 주 안에 쓰면 좋아요.'}`
+    : `${expired!.name}은 소비기한이 지났어요. 상태를 먼저 확인해 주세요.`;
+  return (
+    <View style={s.door}>
+      <Text style={[ui.label, { color: '#14532D' }]}>🚪 먼저 쓸 재료</Text>
+      <Text style={{ fontSize: 13.5, lineHeight: 20, color: '#166534' }}>{line}</Text>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        {items.map((item) => (
+          <View key={item.name} style={s.doorItem}>
+            <Text style={{ fontSize: 22 }}>{item.emoji}</Text>
+            <Text style={s.doorName} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <Text style={[s.doorWhen, { color: item.fresh!.tone }]}>{item.fresh!.words}</Text>
+          </View>
+        ))}
+      </View>
+      {usable && (
+        <Button
+          small
+          icon="sparkles-outline"
+          busy={app.searching}
+          onPress={() => void app.recommend(false, usable.name)}
+        >
+          {`${usable.name} 넣은 요리 찾기`}
+        </Button>
+      )}
+    </View>
+  );
+}
+
+/**
+ * The fridge: the door shelf first, then calm chips by compartment. Colour only marks what is
+ * close to its date (red within 3 days, amber this week); tapping a chip opens its editor.
  */
 export function Fridge({
   names,
@@ -128,49 +189,48 @@ export function Fridge({
       </View>
     );
   return (
-    <View style={s.fridge}>
-      {groupByShelf(names).map((shelf, index) => (
-        <View key={shelf.id} style={[s.shelf, index > 0 && s.shelfLine]}>
-          <Text style={s.shelfLabel}>
-            {shelf.emoji} {shelf.label} · {shelf.items.length}
-          </Text>
-          <View style={s.tiles}>
-            {shelf.items.map((item) => {
-              const row = stock.find((entry) => entry.name === item.name);
-              const fresh = freshness(row, today);
-              const active = selected === item.name;
-              return (
-                <Pressable
-                  key={item.name}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${item.name}${row ? ` ${row.quantity}${row.unit}` : ''}${fresh ? ` 소비기한 ${fresh.label}` : ''}. 눌러서 수정`}
-                  aria-selected={active}
-                  onPress={() => onSelect(active ? '' : item.name)}
-                  style={[
-                    s.tile,
-                    fresh?.urgent && { borderColor: fresh.tone },
-                    active && s.tileActive,
-                  ]}
-                >
-                  {fresh && (
-                    <View style={[s.badge, { backgroundColor: fresh.tone }]}>
-                      <Text style={s.badgeText}>{fresh.label}</Text>
+    <View style={{ gap: 10 }}>
+      <DoorShelf names={names} stock={stock} />
+      <View style={s.fridge}>
+        {groupByShelf(names).map((shelf, index) => (
+          <View key={shelf.id} style={[s.shelf, index > 0 && s.shelfLine]}>
+            <Text style={s.shelfLabel}>
+              {shelf.label} <Text style={{ color: colors.muted }}>{shelf.items.length}</Text>
+            </Text>
+            <View style={s.chips}>
+              {shelf.items.map((item) => {
+                const row = stock.find((entry) => entry.name === item.name);
+                const fresh = freshness(row, today);
+                const active = selected === item.name;
+                return (
+                  <Pressable
+                    key={item.name}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.name}${row ? ` ${row.quantity}${row.unit}` : ''}${fresh ? ` 소비기한 ${fresh.words}` : ''}. 눌러서 수정`}
+                    aria-selected={active}
+                    onPress={() => onSelect(active ? '' : item.name)}
+                    style={[s.chip, active && s.chipActive]}
+                  >
+                    <View style={s.chipEmoji}>
+                      <Text style={{ fontSize: 15, lineHeight: 20 }}>{item.emoji}</Text>
                     </View>
-                  )}
-                  {/* Fixed box: emoji fonts differ in line height, which made rows uneven. */}
-                  <Text style={s.tileEmoji}>{item.emoji}</Text>
-                  <Text style={s.tileName} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text style={s.tileQty} numberOfLines={1}>
-                    {row ? `${row.quantity}${row.unit}` : ' '}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    <Text style={s.chipName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    {!!row && (
+                      <Text style={s.chipQty}>
+                        {row.quantity}
+                        {row.unit}
+                      </Text>
+                    )}
+                    {fresh?.soon && <View style={[s.dot, { backgroundColor: fresh.tone }]} />}
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
-      ))}
+        ))}
+      </View>
     </View>
   );
 }
@@ -275,7 +335,42 @@ const s = StyleSheet.create({
   shelf: { gap: 8, paddingVertical: 8 },
   shelfLine: { borderTopWidth: 3, borderTopColor: '#DCE8EF' },
   shelfLabel: { fontSize: 12.5, fontWeight: '600', color: colors.sub, paddingLeft: 2 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 5,
+    paddingLeft: 5,
+    paddingRight: 10,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  chipActive: { borderColor: colors.green, backgroundColor: colors.light },
+  chipEmoji: {
+    width: 26,
+    height: 26,
+    borderRadius: 8,
+    backgroundColor: colors.fill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipName: { fontSize: 13.5, color: colors.ink, fontWeight: '600', maxWidth: 110 },
+  chipQty: { fontSize: 12, color: colors.muted },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  door: { gap: 10, padding: 14, borderRadius: radius.card - 4, backgroundColor: '#EAF6EE' },
+  doorItem: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+  },
+  doorName: { fontSize: 13, color: colors.ink, fontWeight: '600', maxWidth: '90%' },
+  doorWhen: { fontSize: 11.5, fontWeight: '600' },
   // Four per row on a phone: 4 × 23% + 3 gaps fits the shelf.
   tile: {
     width: '23%',

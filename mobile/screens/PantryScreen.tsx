@@ -8,7 +8,6 @@ import { useApp } from '../state/AppProvider';
 import { api } from '../services/api';
 import { pickPhoto } from '../services/photos';
 import { useGuideActivity } from '../hooks/useGuideActivity';
-import { Inventory } from '../components/Inventory';
 import { Fridge, StockEditor, freshness, localToday } from '../components/Fridge';
 import { RecognitionResult } from '../components/RecognitionResult';
 import { colors, ui } from '../theme';
@@ -246,7 +245,6 @@ export function PantryScreen() {
           )}
         </View>
       </View>
-      <Inventory />
       {openShopping.length > 0 && (
         <Section
           title="장보기 리스트"

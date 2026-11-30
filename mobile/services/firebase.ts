@@ -81,6 +81,13 @@ export const resetPassword = (email: string) =>
   sendPasswordResetEmail(required().auth, email.trim());
 export const signOutUser = () => signOut(required().auth);
 
+/** The signed-in user's ID token for our own server, or null when nobody is signed in. */
+export async function idToken(): Promise<string | null> {
+  const f = firebase();
+  const user = f?.auth.currentUser;
+  return user ? user.getIdToken() : null;
+}
+
 const userDoc = (db: Firestore, uid: string) => doc(db, 'users', uid);
 const savedCol = (db: Firestore, uid: string) => collection(db, 'users', uid, 'savedRecipes');
 const logsCol = (db: Firestore, uid: string) => collection(db, 'users', uid, 'cookLogs');
@@ -160,9 +167,15 @@ export async function saveCloud(uid: string, data: BackupData, changes: CloudCha
  * Account deletion (required by the app stores). The password is checked first: Firebase only
  * deletes a recently signed-in user, and the data must not go while the sign-in stays.
  */
-export async function deleteAccount(user: User, password: string) {
+export async function deleteAccount(
+  user: User,
+  password: string,
+  beforeDelete?: () => Promise<unknown>,
+) {
   const { db } = required();
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, password));
+  // Server-side data of this account (community posts), while the sign-in still proves who it is.
+  if (beforeDelete) await beforeDelete();
   const [savedDocs, logDocs] = await Promise.all([
     getDocs(savedCol(db, user.uid)),
     getDocs(logsCol(db, user.uid)),
