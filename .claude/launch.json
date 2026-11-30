@@ -4,30 +4,27 @@
     {
       "name": "web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": [
-        "expo",
-        "start",
-        "--web",
-        "--port",
-        "8081"
-      ],
+      "runtimeArgs": ["expo", "start", "--web", "--port", "8081"],
       "port": 8081
+    },
+    {
+      "name": "web-firebase-emulator",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/web-emulator.mjs"],
+      "port": 8082,
+      "autoPort": false
     },
     {
       "name": "api",
       "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "scripts/start.mjs"
-      ],
+      "runtimeArgs": ["scripts/start.mjs"],
       "port": 3000,
       "autoPort": false
     },
     {
       "name": "yolo",
       "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "scripts/yolo.mjs"
-      ],
+      "runtimeArgs": ["scripts/yolo.mjs"],
       "port": 8001,
       "autoPort": false
     },

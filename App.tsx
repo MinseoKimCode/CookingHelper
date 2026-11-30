@@ -19,6 +19,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import { GowunDodum_400Regular } from '@expo-google-fonts/gowun-dodum';
 import { AppProvider, useApp } from './mobile/state/AppProvider';
+import { AccountProvider } from './mobile/state/AccountProvider';
 import { PantryScreen } from './mobile/screens/PantryScreen';
 import { RecipesScreen } from './mobile/screens/RecipesScreen';
 import { RecipeDetail } from './mobile/screens/RecipeDetail';
@@ -332,7 +333,9 @@ export default function App() {
     <ErrorBoundary>
       <SafeAreaProvider>
         <AppProvider>
-          <Main />
+          <AccountProvider>
+            <Main />
+          </AccountProvider>
         </AppProvider>
       </SafeAreaProvider>
     </ErrorBoundary>

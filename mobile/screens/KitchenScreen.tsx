@@ -1,3 +1,4 @@
+import { AccountCard } from '../components/AccountCard';
 import { DataBackup } from '../components/DataBackup';
 import { DietSettings } from '../components/DietSettings';
 import { ModerationPanel } from '../components/ModerationPanel';
@@ -561,6 +562,7 @@ function KitchenScreenContent() {
     <LayoutScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.page}>
       <SectionCover title="마이페이지" detail="내 요리 기록과 장보기, 식단 설정을 한곳에서." />
       <ProfileHeader />
+      <AccountCard />
       {/* Recommending lives on 홈 and 내 냉장고; this page leads with what was cooked and what to buy. */}
       <View style={[s.sectionHeading, { marginTop: 4 }]}>
         <Text accessibilityRole="header" style={ui.heading}>

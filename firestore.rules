@@ -1,0 +1,34 @@
+rules_version = '2';
+// Each signed-in user reads and writes only their own kitchen. Everything else is closed.
+// Publish: Firebase console → Firestore Database → Rules (paste this file), or `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(['settings', 'nickname', 'updatedAt'])
+        && request.resource.data.settings is map
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 24;
+
+      match /savedRecipes/{recipeId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['id', 'name', 'json', 'savedAt'])
+          && request.resource.data.json is string
+          && request.resource.data.json.size() <= 200000;
+      }
+
+      match /cookLogs/{logId} {
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(
+            ['id', 'recipeId', 'name', 'date', 'servings', 'rating', 'memo', 'calories']);
+      }
+    }
+  }
+}

@@ -7,6 +7,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+# Firebase web config is baked into the web bundle at build time. Render passes service
+# environment variables to the Docker build as build arguments. Empty = accounts turned off.
+ARG EXPO_PUBLIC_FIREBASE_API_KEY=""
+ARG EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=""
+ARG EXPO_PUBLIC_FIREBASE_PROJECT_ID=""
+ARG EXPO_PUBLIC_FIREBASE_APP_ID=""
 RUN npx expo export --platform web
 
 # 2) Spring Boot jar with dist/ copied into static/

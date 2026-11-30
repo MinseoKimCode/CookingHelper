@@ -35,3 +35,6 @@ playwright-report/
 
 # Presentation decks are kept outside the repository (large binaries).
 *.pptx
+
+# Firebase emulator logs.
+*-debug.log
