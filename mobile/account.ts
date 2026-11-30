@@ -44,7 +44,26 @@ export function sortLogs(logs: CookLog[]): CookLog[] {
   );
 }
 
-/** What was last written to the account, to send only what changed. */
+/** 53-bit string hash (cyrb53): snapshots keep fingerprints, not copies of every recipe. */
+export function fingerprint(text: string): string {
+  let h1 = 0xdeadbeef,
+    h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const print = (value: unknown) => fingerprint(stableJson(value));
+const profileOf = (data: BackupData) => ({ settings: data.settings, nickname: data.nickname });
+
+/**
+ * What this device last wrote to (or read from) the account, as fingerprints. It is the common
+ * ancestor for the next merge, and is kept on the device so it survives restarts.
+ */
 export interface CloudSnapshot {
   profile: string;
   saved: Map<string, string>;
@@ -56,10 +75,10 @@ export const emptySnapshot = (): CloudSnapshot => ({
   logs: new Map(),
 });
 const byId = <T extends { id: string }>(items: T[]) =>
-  new Map(items.map((item) => [item.id, stableJson(item)]));
+  new Map(items.map((item) => [item.id, print(item)]));
 export function snapshot(data: BackupData): CloudSnapshot {
   return {
-    profile: stableJson({ settings: data.settings, nickname: data.nickname }),
+    profile: print(profileOf(data)),
     saved: byId(data.saved),
     logs: byId(data.logs),
   };
@@ -119,4 +138,69 @@ export function authMessage(code: string): string {
     default:
       return '계정 처리 중 문제가 생겼어요. 잠시 후 다시 시도해주세요.';
   }
+}
+
+/** One list joined against the last synced state: the side that changed an item wins. */
+function mergeList<T extends { id: string }>(base: Map<string, string>, local: T[], remote: T[]) {
+  const localById = new Map(local.map((item) => [item.id, item]));
+  const remoteById = new Map(remote.map((item) => [item.id, item]));
+  const changed = (item: T) => print(item) !== base.get(item.id);
+  // Added on another device (or edited there while untouched here) first, then this device's list.
+  const fromRemote = remote.filter((item) => {
+    const mine = localById.get(item.id);
+    if (mine) return changed(item) && !changed(mine);
+    return !base.has(item.id) || changed(item); // missing here: deleted here unless edited there
+  });
+  const fromLocal = local.flatMap((item) => {
+    if (fromRemote.some((other) => other.id === item.id)) return [];
+    const theirs = remoteById.get(item.id);
+    if (theirs) return [item];
+    return !base.has(item.id) || changed(item) ? [item] : []; // deleted there unless edited here
+  });
+  return [...fromRemote, ...fromLocal];
+}
+
+/**
+ * Restarting the app while still signed in. The device copy may hold changes that never reached
+ * the account (closed within the sync delay, offline, a failed write), and the account may hold
+ * changes from another device. Compared with what was last synced, whichever side changed wins;
+ * when both changed the same thing, this device wins, because it is the one in the user's hand.
+ */
+export function mergeSince(base: CloudSnapshot, local: BackupData, remote: BackupData): BackupData {
+  const profile = print(profileOf(local)) !== base.profile ? local : remote;
+  return {
+    settings: profile.settings,
+    nickname: profile.nickname,
+    saved: mergeList(base.saved, local.saved, remote.saved),
+    logs: sortLogs(mergeList(base.logs, local.logs, remote.logs)).slice(0, MAX_LOGS),
+  };
+}
+
+/** The snapshot as plain JSON for device storage. */
+export interface StoredSnapshot {
+  uid: string;
+  profile: string;
+  saved: [string, string][];
+  logs: [string, string][];
+}
+export const storeSnapshot = (uid: string, snap: CloudSnapshot): StoredSnapshot => ({
+  uid,
+  profile: snap.profile,
+  saved: [...snap.saved],
+  logs: [...snap.logs],
+});
+export function readSnapshot(value: unknown): { uid: string; snap: CloudSnapshot } | null {
+  const v = value as Partial<StoredSnapshot> | null;
+  if (
+    !v ||
+    typeof v.uid !== 'string' ||
+    typeof v.profile !== 'string' ||
+    !Array.isArray(v.saved) ||
+    !Array.isArray(v.logs)
+  )
+    return null;
+  return {
+    uid: v.uid,
+    snap: { profile: v.profile, saved: new Map(v.saved), logs: new Map(v.logs) },
+  };
 }

@@ -7,6 +7,9 @@ import {
   emptySnapshot,
   hasChanges,
   mergeAccountData,
+  mergeSince,
+  readSnapshot,
+  storeSnapshot,
   snapshot,
 } from '../mobile/account.ts';
 
@@ -119,4 +122,61 @@ test('auth errors are shown in Korean', () => {
   assert.match(authMessage('auth/email-already-in-use'), /이미 가입된/);
   assert.match(authMessage('auth/invalid-credential'), /맞지 않아요/);
   assert.match(authMessage('something/else'), /문제가 생겼어요/);
+});
+
+test('restarting keeps a nickname that never reached the account', () => {
+  const synced = data({ nickname: '민서' });
+  const base = snapshot(synced);
+  const local = data({ nickname: '새이름' }); // changed, app closed before the sync ran
+  const remote = data({ nickname: '민서' });
+  assert.equal(mergeSince(base, local, remote).nickname, '새이름');
+  // Untouched here but changed on another device: the account wins.
+  assert.equal(mergeSince(base, synced, data({ nickname: '폰에서' })).nickname, '폰에서');
+});
+
+test('restarting keeps fridge changes made on either side', () => {
+  const synced = data({ settings: settings(['달걀']) });
+  const base = snapshot(synced);
+  const local = data({ settings: settings(['달걀', '두부']) });
+  assert.deepEqual(mergeSince(base, local, synced).settings.ingredients, ['달걀', '두부']);
+  const remote = data({ settings: settings(['양파']) });
+  assert.deepEqual(mergeSince(base, synced, remote).settings.ingredients, ['양파']);
+});
+
+test('restarting joins recipe and log additions and deletions from both sides', () => {
+  const synced = data({
+    saved: [recipe('keep'), recipe('goneHere'), recipe('goneThere')],
+    logs: [log('L1', '2026-11-29')],
+  });
+  const base = snapshot(synced);
+  const local = data({
+    saved: [recipe('newHere'), recipe('keep'), recipe('goneThere')],
+    logs: [log('L2', '2026-11-30'), log('L1', '2026-11-29')],
+  });
+  const remote = data({
+    saved: [recipe('newThere'), recipe('keep', 'renamed there'), recipe('goneHere')],
+    logs: [],
+  });
+  const merged = mergeSince(base, local, remote);
+  assert.deepEqual(
+    merged.saved.map((r) => [r.id, r.name]),
+    [
+      ['newThere', 'newThere'],
+      ['keep', 'renamed there'],
+      ['newHere', 'newHere'],
+    ],
+  );
+  assert.deepEqual(
+    merged.logs.map((l) => l.id),
+    ['L2'],
+  );
+});
+
+test('the sync base survives storage as plain JSON', () => {
+  const base = snapshot(data({ saved: [recipe('a')], logs: [log('1', '2026-11-30')] }));
+  const back = readSnapshot(JSON.parse(JSON.stringify(storeSnapshot('uid-1', base))));
+  assert.equal(back.uid, 'uid-1');
+  assert.deepEqual(back.snap, base);
+  assert.equal(readSnapshot(null), null);
+  assert.equal(readSnapshot({ uid: 1 }), null);
 });

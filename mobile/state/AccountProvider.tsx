@@ -9,6 +9,8 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from 'firebase/auth';
 import type { BackupData } from '../backup';
 import {
@@ -17,8 +19,11 @@ import {
   emptySnapshot,
   hasChanges,
   mergeAccountData,
+  mergeSince,
+  readSnapshot,
   snapshot,
   stableJson,
+  storeSnapshot,
   type CloudSnapshot,
 } from '../account';
 import * as cloud from '../services/firebase';
@@ -49,6 +54,15 @@ export function useAccount() {
 }
 
 const SYNC_DELAY = 1500;
+// Fingerprints of what this device last synced, per account: the base for the next merge.
+const SYNCED_KEY = 'hankki.account.synced.v1';
+async function loadSynced() {
+  try {
+    return readSnapshot(JSON.parse((await AsyncStorage.getItem(SYNCED_KEY)) || 'null'));
+  } catch {
+    return null;
+  }
+}
 const empty = (): BackupData => ({ settings: defaultSettings, saved: [], logs: [], nickname: '' });
 /** Firebase errors become Korean messages the screen can show as they are. */
 async function friendly<T>(work: Promise<T>): Promise<T> {
@@ -104,14 +118,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     setStatus('syncing');
     void (async () => {
       try {
-        const remote = await cloud.loadCloud(uid);
+        const [remote, synced] = await Promise.all([cloud.loadCloud(uid), loadSynced()]);
         const local = latest.current;
-        const merged = mergeAccountData(local, remote);
+        // Same account as last time on this device: keep changes that never reached the account.
+        // Otherwise (a fresh sign-in) the account's kitchen wins.
+        const merged =
+          remote && synced?.uid === uid
+            ? mergeSince(synced.snap, local, remote)
+            : mergeAccountData(local, remote);
         const changes = cloudChanges(remote ? snapshot(remote) : emptySnapshot(), merged);
         if (hasChanges(changes)) await cloud.saveCloud(uid, merged, changes);
         if (stableJson(merged) !== stableJson(local)) await restoreBackup(merged);
         if (merging.current !== uid) return;
-        baseline.current = { uid, snap: snapshot(merged) };
+        remember(uid, snapshot(merged));
         setStatus('synced');
         setLoadedUid(uid);
       } catch {
@@ -122,6 +141,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     })();
   }, [user, kitchen.ready, attempt, restoreBackup]);
 
+  function remember(uid: string, snap: CloudSnapshot) {
+    baseline.current = { uid, snap };
+    void AsyncStorage.setItem(SYNCED_KEY, JSON.stringify(storeSnapshot(uid, snap))).catch(
+      () => undefined,
+    );
+  }
   /** Sends what changed since the last successful write. Writes run one at a time. */
   function push() {
     const run = writes.current.then(async () => {
@@ -133,8 +158,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setStatus('syncing');
       try {
         await cloud.saveCloud(base.uid, data, changes);
-        if (baseline.current?.uid === base.uid)
-          baseline.current = { uid: base.uid, snap: snapshot(data) };
+        if (baseline.current?.uid === base.uid) remember(base.uid, snapshot(data));
         setStatus('synced');
       } catch {
         setStatus('error');
@@ -149,10 +173,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [kitchen.settings, kitchen.saved, kitchen.logs, kitchen.nickname, status]);
 
+  const pushRef = useRef(push);
+  pushRef.current = push;
+  // Leaving the app: send pending changes now instead of waiting for the sync delay.
+  useEffect(() => {
+    const flush = () => void pushRef.current();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') flush();
+    });
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    if (web) window.addEventListener('pagehide', flush);
+    return () => {
+      subscription.remove();
+      if (web) window.removeEventListener('pagehide', flush);
+    };
+  }, []);
+
   /** Signing out leaves a clean device, so the next person does not see this kitchen. */
   async function leave() {
     baseline.current = null;
     merging.current = null;
+    await AsyncStorage.removeItem(SYNCED_KEY).catch(() => undefined);
     await restoreBackup(empty());
   }
   const value: Account = {
