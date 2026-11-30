@@ -270,6 +270,9 @@ export const cuisineOptions: { value: Cuisine; label: string }[] = [
   { value: 'dessert', label: '디저트' },
   { value: 'other', label: '기타' },
 ];
+export const browseCuisineOptions = cuisineOptions.filter(
+  (option) => option.value !== 'snack' && option.value !== 'fusion',
+);
 export const filterOptions: { value: Filter; label: string }[] = [
   { value: 'all', label: '모든 조건' },
   { value: 'ready', label: '바로 가능' },

@@ -21,7 +21,7 @@ import { useGuideActivity } from '../hooks/useGuideActivity';
 import { personalize } from '../recipeTools';
 import { colors, radius, ui } from '../theme';
 import {
-  cuisineOptions,
+  browseCuisineOptions,
   dietKey,
   filterOptions,
   missingCount,
@@ -71,7 +71,7 @@ function CuisineTabs({ value, onChange }: { value: Cuisine; onChange: (value: Cu
         accessibilityRole="tablist"
         contentContainerStyle={{ gap: 18, paddingHorizontal: 2 }}
       >
-        {cuisineOptions.map((option) => {
+        {browseCuisineOptions.map((option) => {
           const selected = option.value === value;
           return (
             <Pressable

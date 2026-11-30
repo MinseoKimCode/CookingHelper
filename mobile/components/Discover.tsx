@@ -20,6 +20,7 @@ import { compactCount, duration, personalize } from '../recipeTools';
 import { mealOf, pickLine, pickMenu } from '../menuPick';
 import { Button, Choice, ListRow, Section, type IconName } from './ui';
 import {
+  browseCuisineOptions,
   cuisineOptions,
   dietKey,
   missingCount,
@@ -42,8 +43,6 @@ const cuisineGlyphs: Partial<
   japanese: 'fish',
   western: 'pasta',
   asian: 'noodles',
-  snack: 'chili-mild',
-  fusion: 'taco',
   dessert: 'cupcake',
 };
 
@@ -266,7 +265,7 @@ export function CategoryRow({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 4 }}
       >
-        {cuisineOptions
+        {browseCuisineOptions
           .filter((option) => cuisineGlyphs[option.value])
           .map((option) => {
             const selected = value === option.value;

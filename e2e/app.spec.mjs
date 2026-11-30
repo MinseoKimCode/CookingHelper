@@ -42,6 +42,12 @@ async function recommendAndOpen(page, name) {
 test('앱이 열리고 모든 탭으로 이동할 수 있다', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('뭘 해먹을까요?')).toBeVisible();
+  await expect(page.getByRole('button', { name: '분식 요리', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '퓨전 요리', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '전체 요리', exact: true }).click();
+  await expect(page.getByRole('tab', { name: '한식', exact: true })).toBeVisible();
+  await expect(page.getByRole('tab', { name: '분식', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: '퓨전', exact: true })).toHaveCount(0);
   for (const name of tabs) {
     const tab = page.getByRole('tab', { name });
     await tab.click();
