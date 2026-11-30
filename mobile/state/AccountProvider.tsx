@@ -30,6 +30,10 @@ interface Account {
   enabled: boolean;
   email: string | null;
   status: SyncStatus;
+  /** Still finding out who is signed in, or loading their kitchen right after sign-in. */
+  checking: boolean;
+  /** Accounts are on and nobody is signed in: the app shows the sign-in screen. */
+  needsSignIn: boolean;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -62,6 +66,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<SyncStatus>(enabled ? 'signedOut' : 'off');
   const [attempt, setAttempt] = useState(0);
+  const [authKnown, setAuthKnown] = useState(!enabled);
+  // The user whose sign-in merge has finished (or failed, so they still get in and can retry).
+  const [loadedUid, setLoadedUid] = useState<string | null>(null);
   const latest = useRef<BackupData>(empty());
   latest.current = {
     settings: kitchen.settings,
@@ -78,6 +85,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     () =>
       cloud.watchUser((next) => {
         setUser(next);
+        setAuthKnown(true);
         if (!next) {
           baseline.current = null;
           merging.current = null;
@@ -105,9 +113,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         if (merging.current !== uid) return;
         baseline.current = { uid, snap: snapshot(merged) };
         setStatus('synced');
+        setLoadedUid(uid);
       } catch {
         if (merging.current === uid) merging.current = null;
         setStatus('error');
+        setLoadedUid(uid);
       }
     })();
   }, [user, kitchen.ready, attempt, restoreBackup]);
@@ -149,6 +159,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     enabled,
     email: user?.email ?? null,
     status,
+    checking: enabled && (!authKnown || (!!user && loadedUid !== user.uid)),
+    needsSignIn: enabled && authKnown && !user,
     signUp: async (email, password) => {
       await friendly(cloud.signUp(email, password));
     },

@@ -13,26 +13,21 @@ const STATUS: Record<SyncStatus, string> = {
   error: '계정에 저장하지 못했어요. 기기에는 남아 있어요.',
 };
 
-/** Email sign-up and sign-in. Hidden when the app was built without a Firebase project. */
+/** The signed-in account on 마이페이지: sync state, sign-out and account deletion. */
 export function AccountCard() {
   const account = useAccount();
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   if (!account.enabled) return null;
 
-  async function run(work: () => Promise<void>, done = '') {
+  async function run(work: () => Promise<void>) {
     setBusy(true);
     setError('');
-    setMessage('');
     try {
       await work();
       setPassword('');
-      setMessage(done);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -97,7 +92,7 @@ export function AccountCard() {
                   void run(async () => {
                     await account.deleteAccount(password);
                     setDeleting(false);
-                  }, '탈퇴했어요. 이용해주셔서 감사합니다.')
+                  })
                 }
               >
                 탈퇴하기
@@ -121,73 +116,6 @@ export function AccountCard() {
       </View>
     );
 
-  const signUp = mode === 'signUp';
-  const valid = /^\S+@\S+\.\S+$/.test(email.trim()) && password.length >= 6;
-  return (
-    <View style={[ui.card, { gap: 12 }]}>
-      <Text style={ui.label}>{signUp ? '회원가입' : '로그인'}</Text>
-      <Text style={ui.muted}>
-        로그인하면 냉장고 재료와 저장한 레시피, 요리 기록을 다른 기기에서도 이어서 볼 수 있어요.
-      </Text>
-      <Field
-        label="이메일"
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <Field
-        label={signUp ? '비밀번호 (6자 이상)' : '비밀번호'}
-        secureTextEntry
-        autoCapitalize="none"
-        autoComplete={signUp ? 'new-password' : 'current-password'}
-        value={password}
-        onChangeText={setPassword}
-      />
-      {!!error && <Text style={ui.error}>{error}</Text>}
-      {!!message && <Text style={ui.muted}>{message}</Text>}
-      <View style={ui.row}>
-        <Button
-          small
-          busy={busy}
-          disabled={!valid || busy}
-          onPress={() =>
-            void run(() =>
-              signUp ? account.signUp(email, password) : account.signIn(email, password),
-            )
-          }
-        >
-          {signUp ? '가입하기' : '로그인'}
-        </Button>
-        <Button
-          small
-          ghost
-          disabled={busy}
-          onPress={() => {
-            setMode(signUp ? 'signIn' : 'signUp');
-            setError('');
-            setMessage('');
-          }}
-        >
-          {signUp ? '이미 계정이 있어요' : '처음이에요 · 회원가입'}
-        </Button>
-        {!signUp && (
-          <Button
-            small
-            ghost
-            disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
-            onPress={() =>
-              void run(
-                () => account.resetPassword(email),
-                '비밀번호 재설정 메일을 보냈어요. 메일함을 확인해주세요.',
-              )
-            }
-          >
-            비밀번호 찾기
-          </Button>
-        )}
-      </View>
-    </View>
-  );
+  // Signed out, the whole app shows the sign-in screen (LoginScreen) instead.
+  return null;
 }

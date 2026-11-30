@@ -19,7 +19,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import { GowunDodum_400Regular } from '@expo-google-fonts/gowun-dodum';
 import { AppProvider, useApp } from './mobile/state/AppProvider';
-import { AccountProvider } from './mobile/state/AccountProvider';
+import { AccountProvider, useAccount } from './mobile/state/AccountProvider';
+import { LoginScreen } from './mobile/screens/LoginScreen';
 import { PantryScreen } from './mobile/screens/PantryScreen';
 import { RecipesScreen } from './mobile/screens/RecipesScreen';
 import { RecipeDetail } from './mobile/screens/RecipeDetail';
@@ -43,6 +44,7 @@ const PHONE_FRAME = 480;
 const nextMode = { auto: 'mobile', mobile: 'pc', pc: 'auto' } as const;
 function Main() {
   const app = useApp();
+  const account = useAccount();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const { width } = useWindowDimensions();
   const [mode, setMode] = useState<'auto' | 'mobile' | 'pc'>('auto');
@@ -69,7 +71,7 @@ function Main() {
   const tabBarPadding = bottomInset > 0 ? Math.max(bottomInset - 8, 2) : 2;
   // The display font is bundled; a load error just falls back to the system font.
   const [fontsLoaded, fontError] = useFonts({ GowunDodum_400Regular });
-  if (!app.ready || (!fontsLoaded && !fontError))
+  if (!app.ready || (!fontsLoaded && !fontError) || account.checking)
     return (
       <SafeAreaView style={[s.root, { justifyContent: 'center', padding: 30, gap: 20 }]}>
         {app.storageError ? (
@@ -82,6 +84,8 @@ function Main() {
         )}
       </SafeAreaView>
     );
+  // With accounts on, nobody uses the app signed out: first launch and sign-out land here.
+  if (account.needsSignIn) return <LoginScreen />;
   const navigation = (
     <View
       accessibilityRole="tablist"
