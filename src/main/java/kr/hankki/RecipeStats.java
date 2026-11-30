@@ -123,6 +123,11 @@ class RecipeStats {
         return false;
     }
 
+    /** Many saves at once: sent to Firestore in batches (see DocumentDatabase.Store#bulk). */
+    void bulk(DocumentDatabase.Store.Work work) throws IOException {
+        store().bulk(work);
+    }
+
     private DocumentDatabase.Store store() throws IOException {
         return database.open(directory, "(?:" + ID + "|channels)");
     }
@@ -130,12 +135,14 @@ class RecipeStats {
     @EventListener(ApplicationReadyEvent.class)
     synchronized void refreshNutrition() throws IOException {
         if (nutritionRefreshed) return;
-        for (var entry : all()) {
-            var recipe = (ObjectNode) entry.path("recipe");
-            if (recipe.path("nutritionCalculation").path("version").asInt() == 1) continue;
-            ingredientNutrition.calculate(recipe);
-            save(recipe.path("id").asString(), entry);
-        }
+        bulk(() -> {
+            for (var entry : all()) {
+                var recipe = (ObjectNode) entry.path("recipe");
+                if (recipe.path("nutritionCalculation").path("version").asInt() == 1) continue;
+                ingredientNutrition.calculate(recipe);
+                save(recipe.path("id").asString(), entry);
+            }
+        });
         nutritionRefreshed = true;
     }
 

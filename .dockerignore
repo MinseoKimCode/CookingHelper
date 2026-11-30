@@ -20,3 +20,5 @@ services
 e2e
 docs
 *.pptx
+*firebase-adminsdk*.json
+firebase-admin*.json

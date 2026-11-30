@@ -68,6 +68,11 @@ class StarterRecipes implements InitializingBean {
     @Override
     public void afterPropertiesSet() throws IOException {
         if (!enabled) return;
+        // One batch of Firestore writes instead of ~1,200 requests the first time.
+        stats.bulk(this::seed);
+    }
+
+    private void seed() throws IOException {
         int added = 0;
         try (var input = getClass().getResourceAsStream("/starter-recipes.json")) {
             for (var node : json.readTree(input)) {
@@ -161,7 +166,14 @@ class StarterRecipes implements InitializingBean {
     void preparePhotos() {
         var pending = photoIds
             .stream()
-            .filter(id -> !photos.exists(id))
+            .filter(id -> {
+                try {
+                    return !photos.exists(id);
+                } catch (IOException e) {
+                    log.warn("Starter photo {} check failed: {}", id, e.getMessage());
+                    return false;
+                }
+            })
             .toList();
         if (pending.isEmpty()) return;
         Thread.ofVirtual()

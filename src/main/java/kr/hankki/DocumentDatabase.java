@@ -9,15 +9,23 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Transactional embedded persistence; legacy JSON is imported once and left intact. */
+/**
+ * Transactional embedded persistence; legacy JSON is imported once and left intact.
+ *
+ * With {@link CloudStore} on, Firestore holds the documents and H2 runs in memory as a working copy
+ * and search index: filled from Firestore at start, and every write goes to Firestore before H2
+ * commits. Without it, H2 keeps its files in the storage directory as before.
+ */
 @Component
 class DocumentDatabase {
 
     private final ObjectMapper json;
+    private final CloudStore cloud;
     private final Map<Path, Store> stores = new HashMap<>();
 
-    DocumentDatabase(ObjectMapper json) {
+    DocumentDatabase(ObjectMapper json, CloudStore cloud) {
         this.json = json;
+        this.cloud = cloud;
     }
 
     synchronized Store open(Path directory, String pattern) throws IOException {
@@ -26,12 +34,21 @@ class DocumentDatabase {
         try {
             Files.createDirectories(path);
             var connection = DriverManager.getConnection(
-                "jdbc:h2:file:" +
-                    path.resolve("store").toString().replace('\\', '/') +
-                    ";WRITE_DELAY=0"
+                cloud.enabled()
+                    ? "jdbc:h2:mem:store-" + UUID.randomUUID()
+                    : "jdbc:h2:file:" +
+                          path.resolve("store").toString().replace('\\', '/') +
+                          ";WRITE_DELAY=0"
             );
             try {
-                Store store = new Store(connection, path, pattern, json);
+                Store store = new Store(
+                    connection,
+                    path,
+                    pattern,
+                    json,
+                    cloud.enabled() ? cloud : null,
+                    CloudStore.collection("server", path)
+                );
                 stores.put(path, store);
                 return store;
             } catch (Exception e) {
@@ -52,12 +69,24 @@ class DocumentDatabase {
 
         private final Connection connection;
         private final ObjectMapper json;
+        /** Firestore copy of this store, or null for local files only. */
+        private final CloudStore cloud;
+        private final String collection;
+        /** Firestore writes held back during {@link #bulk}, sent together at its end. */
+        private Map<String, String> deferred;
 
-        Store(Connection connection, Path path, String pattern, ObjectMapper json)
-            throws SQLException, IOException
-        {
+        Store(
+            Connection connection,
+            Path path,
+            String pattern,
+            ObjectMapper json,
+            CloudStore cloud,
+            String collection
+        ) throws SQLException, IOException {
             this.connection = connection;
             this.json = json;
+            this.cloud = cloud;
+            this.collection = collection;
             try (var statement = connection.createStatement()) {
                 statement.execute(
                     "CREATE TABLE IF NOT EXISTS documents (id VARCHAR(200) PRIMARY KEY, payload CLOB NOT NULL)"
@@ -65,6 +94,19 @@ class DocumentDatabase {
                 statement.execute(
                     "CREATE TABLE IF NOT EXISTS migrations (version INT PRIMARY KEY)"
                 );
+            }
+            if (cloud != null) {
+                // The in-memory working copy starts from Firestore on every start.
+                for (var document : cloud.readAll(collection).entrySet()) {
+                    var node = json.readTree(document.getValue());
+                    if (node instanceof ObjectNode object) saveDocument(document.getKey(), object);
+                }
+                // Legacy JSON files were imported into Firestore once already: never again.
+                if (cloud.readText("server_meta", collection + "-legacy-import") != null) {
+                    try (var statement = connection.createStatement()) {
+                        statement.executeUpdate("INSERT INTO migrations VALUES (1)");
+                    }
+                }
             }
             try (
                 var statement = connection.createStatement();
@@ -94,6 +136,11 @@ class DocumentDatabase {
                 try (var statement = connection.createStatement()) {
                     statement.executeUpdate("INSERT INTO migrations VALUES (1)");
                 }
+                if (cloud != null) cloud.writeText(
+                    "server_meta",
+                    collection + "-legacy-import",
+                    "{}"
+                );
                 connection.commit();
             } catch (IOException | SQLException | RuntimeException e) {
                 connection.rollback();
@@ -135,8 +182,11 @@ class DocumentDatabase {
                 own = connection.getAutoCommit();
                 if (own) connection.setAutoCommit(false);
                 var previous = recipeIndex != null && value.has("recipe") ? read(id) : null;
-                saveDocument(id, value);
+                String text = saveDocument(id, value);
                 if (recipeIndex != null) recipeIndex.update(id, previous, value);
+                // Firestore first: if it fails, the H2 change rolls back and the caller sees the error.
+                if (cloud != null && deferred != null) deferred.put(id, text);
+                else if (cloud != null) cloud.writeText(collection, id, text);
                 if (own) connection.commit();
             } catch (SQLException | IOException | RuntimeException e) {
                 try {
@@ -155,21 +205,47 @@ class DocumentDatabase {
             }
         }
 
-        private void saveDocument(String id, ObjectNode value) throws IOException {
+        private String saveDocument(String id, ObjectNode value) throws IOException {
             try (
                 var query = connection.prepareStatement(
                     "MERGE INTO documents (id, payload) KEY(id) VALUES (?, ?)"
                 )
             ) {
+                String text = json.writeValueAsString(value);
                 query.setString(1, id);
-                query.setString(2, json.writeValueAsString(value));
+                query.setString(2, text);
                 query.executeUpdate();
+                return text;
             } catch (SQLException e) {
                 throw new IOException(e);
             }
         }
 
+        interface Work {
+            void run() throws IOException;
+        }
+
+        /**
+         * Many saves in a row (seeding the catalog at start): Firestore gets them in batches at the
+         * end instead of one request per save. Without Firestore it just runs the work.
+         */
+        synchronized void bulk(Work work) throws IOException {
+            if (cloud == null || deferred != null) {
+                work.run();
+                return;
+            }
+            deferred = new LinkedHashMap<>();
+            try {
+                work.run();
+                if (!deferred.isEmpty()) cloud.writeTexts(collection, deferred);
+            } finally {
+                deferred = null;
+            }
+        }
+
         synchronized void delete(String id) throws IOException {
+            if (deferred != null) deferred.remove(id);
+            if (cloud != null) cloud.delete(collection, id);
             try (var query = connection.prepareStatement("DELETE FROM documents WHERE id=?")) {
                 query.setString(1, id);
                 query.executeUpdate();

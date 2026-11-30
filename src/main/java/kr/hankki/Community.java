@@ -18,6 +18,8 @@ class Community {
 
     private static final String ID = "[0-9]{13}-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
     private final Path directory;
+    /** Post photos: Firestore when it is on (local disk as cache), else the storage directory. */
+    private final ServerFiles.Folder files;
     private final ObjectMapper json;
     private final DocumentDatabase database;
     /** Viewer IDs are made by the client, so likes per network address are capped per post. */
@@ -30,6 +32,7 @@ class Community {
         DocumentDatabase database,
         Moderation moderation,
         RequestLimits limits,
+        ServerFiles serverFiles,
         @Value("${COMMUNITY_STORAGE:.community}") String directory
     ) {
         this.limits = limits;
@@ -37,6 +40,7 @@ class Community {
         this.database = database;
         this.moderation = moderation;
         this.directory = Path.of(directory);
+        this.files = serverFiles.at(this.directory);
     }
 
     private DocumentDatabase.Store store() throws IOException {
@@ -107,7 +111,16 @@ class Community {
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType(mime))
             .header("X-Content-Type-Options", "nosniff")
-            .body(Files.readAllBytes(directory.resolve(id + ".image")));
+            .body(storedPhoto(id + ".image"));
+    }
+
+    private byte[] storedPhoto(String name) throws IOException {
+        byte[] bytes = files.read(name);
+        if (bytes == null) throw new ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "사진을 찾을 수 없어요."
+        );
+        return bytes;
     }
 
     private String field(JsonNode data, String key, int limit) {
@@ -147,18 +160,22 @@ class Community {
         post.put("ownerHash", Ownership.hash(ownerToken));
         post.putArray("likes");
         post.putArray("comments");
-        Files.createDirectories(directory);
-        Path image = directory.resolve(id + ".image");
+        String image = id + ".image";
         var upload = data.path("image");
-        if (!upload.isMissingNode() && !upload.isNull() && !upload.asString("").isEmpty()) {
-            var photo = Upload.decode(upload.asString(), 2 * 1024 * 1024);
-            Files.write(image, photo.bytes(), StandardOpenOption.CREATE_NEW);
-            post.put("mime", photo.mime());
+        boolean photo =
+            !upload.isMissingNode() && !upload.isNull() && !upload.asString("").isEmpty();
+        if (photo) {
+            var decoded = ServerFiles.fit(
+                Upload.decode(upload.asString(), 2 * 1024 * 1024),
+                CloudStore.MAX_BYTES
+            );
+            files.write(image, decoded.bytes());
+            post.put("mime", decoded.mime());
         }
         try {
             save(post);
         } catch (IOException e) {
-            Files.deleteIfExists(image);
+            if (photo) files.delete(image);
             throw e;
         }
         return view(post, null, false).put("ownerToken", ownerToken);
@@ -301,7 +318,7 @@ class Community {
             removeComment(post, commentId);
         } else {
             store().delete(id);
-            Files.deleteIfExists(directory.resolve(id + ".image"));
+            files.delete(id + ".image");
         }
     }
 

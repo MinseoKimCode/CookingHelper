@@ -38,3 +38,7 @@ playwright-report/
 
 # Firebase emulator logs.
 *-debug.log
+
+# Firebase service-account keys (server-wide Firestore access). Never commit.
+*firebase-adminsdk*.json
+firebase-admin*.json
