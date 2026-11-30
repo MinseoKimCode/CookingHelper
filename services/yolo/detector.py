@@ -85,7 +85,10 @@ class Detector:
         torch.set_num_threads(1)
         weights = detection.FasterRCNN_MobileNet_V3_Large_FPN_Weights.DEFAULT
         self.model = detection.fasterrcnn_mobilenet_v3_large_fpn(
-            weights=weights, box_score_thresh=confidence
+            weights=weights, box_score_thresh=confidence,
+            # Bound feature-map memory on 512MB hosts. The default 800px short edge
+            # starts successfully but can exceed the limit on a real photo.
+            min_size=576, max_size=640, rpn_post_nms_top_n_test=150,
         ).eval()
         self.transform = weights.transforms()
         self.names = dict(enumerate(weights.meta["categories"]))
@@ -97,6 +100,11 @@ class Detector:
         self.detect(Image.new("RGB", (640, 640)))
 
     def detect(self, photo: Image.Image):
+        original_size = {"width": photo.width, "height": photo.height}
+        # Resize before converting to float tensors: a 25MP upload alone would
+        # otherwise allocate ~300MB, even when the model later resizes it again.
+        if max(photo.size) > 640:
+            photo = ImageOps.contain(photo, (640, 640))
         with self.torch.inference_mode():
             out = self.model([self.transform(photo)])[0]
         rows = [
@@ -105,4 +113,6 @@ class Detector:
                 out["boxes"].tolist(), out["scores"].tolist(), out["labels"].tolist()
             )
         ]
-        return format_detections(self.names, rows, photo.width, photo.height, self.confidence)
+        result = format_detections(self.names, rows, photo.width, photo.height, self.confidence)
+        result["image"] = original_size
+        return result
