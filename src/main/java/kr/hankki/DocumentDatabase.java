@@ -228,18 +228,33 @@ class DocumentDatabase {
         /**
          * Many saves in a row (seeding the catalog at start): Firestore gets them in batches at the
          * end instead of one request per save. Without Firestore it just runs the work.
+         *
+         * Only for work that is made again on every start (bundled recipes, nutrition): if the
+         * upload fails the server still starts with the data in memory, and the next start, or
+         * the next save of each document, sends it again.
          */
         synchronized void bulk(Work work) throws IOException {
             if (cloud == null || deferred != null) {
                 work.run();
                 return;
             }
-            deferred = new LinkedHashMap<>();
+            var batch = new LinkedHashMap<String, String>();
+            deferred = batch;
             try {
                 work.run();
-                if (!deferred.isEmpty()) cloud.writeTexts(collection, deferred);
             } finally {
                 deferred = null;
+            }
+            if (batch.isEmpty()) return;
+            try {
+                cloud.writeTexts(collection, batch);
+            } catch (IOException e) {
+                org.slf4j.LoggerFactory.getLogger(DocumentDatabase.class).warn(
+                    "Firestore upload of {} {} documents failed; they stay in memory and are sent again later: {}",
+                    batch.size(),
+                    collection,
+                    e.getMessage()
+                );
             }
         }
 

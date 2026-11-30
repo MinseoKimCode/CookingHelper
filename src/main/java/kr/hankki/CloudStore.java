@@ -267,24 +267,57 @@ class CloudStore {
                 )
             );
         }
-        for (int i = 0; i < pending.size(); i += 500) {
-            var body = json.writeValueAsString(
-                Map.of("writes", pending.subList(i, Math.min(i + 500, pending.size())))
-            );
-            var response = send(
-                HttpRequest.newBuilder(
-                    URI.create(documents.substring(0, documents.length() - 1) + ":batchWrite")
-                )
-                    .header("Authorization", "Bearer " + token())
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-            );
-            check(response, "batch write");
-            for (var status : json.readTree(response.body()).path("status"))
-                if (status.path("code").asInt(0) != 0) throw new IOException(
-                    "Firestore batch write failed: " + status.path("message").asString("")
-                );
+        // Small batches, a few at a time: one 500-document request outlasted the timeout on a
+        // slow free instance. Each batch gets one retry.
+        var bodies = new java.util.ArrayList<String>();
+        for (int i = 0; i < pending.size(); i += BATCH) bodies.add(
+            json.writeValueAsString(
+                Map.of("writes", pending.subList(i, Math.min(i + BATCH, pending.size())))
+            )
+        );
+        for (int i = 0; i < bodies.size(); i += PARALLEL) {
+            var group = bodies.subList(i, Math.min(i + PARALLEL, bodies.size()));
+            var calls = new java.util.ArrayList<
+                java.util.concurrent.CompletableFuture<HttpResponse<String>>
+            >();
+            for (String body : group) calls.add(batchWrite(body));
+            for (int j = 0; j < calls.size(); j++) {
+                HttpResponse<String> response;
+                try {
+                    response = calls.get(j).join();
+                } catch (java.util.concurrent.CompletionException first) {
+                    try {
+                        response = batchWrite(group.get(j)).join();
+                    } catch (java.util.concurrent.CompletionException second) {
+                        throw new IOException("Firestore batch write failed", second.getCause());
+                    }
+                }
+                check(response, "batch write");
+                for (var status : json.readTree(response.body()).path("status"))
+                    if (status.path("code").asInt(0) != 0) throw new IOException(
+                        "Firestore batch write failed: " + status.path("message").asString("")
+                    );
+            }
         }
+    }
+
+    private static final int BATCH = 100;
+    private static final int PARALLEL = 4;
+
+    private java.util.concurrent.CompletableFuture<HttpResponse<String>> batchWrite(
+        String body
+    ) throws IOException {
+        return http.sendAsync(
+            HttpRequest.newBuilder(
+                URI.create(documents.substring(0, documents.length() - 1) + ":batchWrite")
+            )
+                .header("Authorization", "Bearer " + token())
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(90))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build(),
+            HttpResponse.BodyHandlers.ofString()
+        );
     }
 
     void delete(String collection, String id) throws IOException {
