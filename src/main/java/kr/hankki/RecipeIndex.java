@@ -35,7 +35,8 @@ final class RecipeIndex {
             sql.execute(
                 "CREATE INDEX IF NOT EXISTS recipe_views_time_idx ON recipe_view_events(viewed_at, recipe_id)"
             );
-            try (var rows = sql.executeQuery("SELECT version FROM migrations WHERE version=2")) {
+            // Version 3: dish keys ignore word order and synonyms, so existing rows are rebuilt once.
+            try (var rows = sql.executeQuery("SELECT version FROM migrations WHERE version=3")) {
                 if (rows.next()) return;
             }
         }
@@ -53,7 +54,7 @@ final class RecipeIndex {
                 }
             }
             try (var sql = connection.createStatement()) {
-                sql.executeUpdate("INSERT INTO migrations VALUES (2)");
+                sql.executeUpdate("INSERT INTO migrations VALUES (3)");
             }
             connection.commit();
         } catch (SQLException | RuntimeException e) {
@@ -123,7 +124,7 @@ final class RecipeIndex {
         ) {
             query.setString(1, id);
             query.setString(2, json.writeValueAsString(recipe));
-            query.setString(3, recipe.path("menuKey").asString(name.replace(" ", "")));
+            query.setString(3, dishKey(recipe, name));
             query.setString(4, name);
             query.setString(5, searchable);
             query.setString(6, recipe.path("cuisine").asString(""));
@@ -140,6 +141,21 @@ final class RecipeIndex {
             query.setDouble(16, count == 0 ? 0 : Math.round((sum / count) * 10) / 10.0);
             query.executeUpdate();
         }
+    }
+
+    /**
+     * Recipes with the same key are listed once. A menuKey that is just the name without spaces
+     * (AI, starter and public recipes) gives way to DishKey, so "계란 토마토 볶음" and "토마토
+     * 달걀볶음" list once; a menuKey set on purpose is kept as it is.
+     */
+    static String dishKey(JsonNode recipe, String name) {
+        String plain = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
+            .replaceAll("\\s+", "")
+            .toLowerCase(java.util.Locale.ROOT);
+        String menuKey = recipe.path("menuKey").asString(plain);
+        if (!menuKey.equals(plain)) return menuKey;
+        String dish = DishKey.of(name);
+        return dish.equals("|") ? plain : dish;
     }
 
     private static Map<Long, Integer> times(JsonNode list) {

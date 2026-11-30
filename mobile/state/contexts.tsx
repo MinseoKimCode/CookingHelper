@@ -12,7 +12,7 @@ type Kitchen = Pick<
 >;
 type Recommendations = Pick<
   State,
-  'results' | 'resultSettings' | 'resultMessage' | 'resultMode' | 'searching'
+  'results' | 'resultSettings' | 'resultMessage' | 'resultMode' | 'resultVersion' | 'searching'
 >;
 type Guidance = Pick<
   State,
@@ -63,6 +63,7 @@ export function StateContexts({ value, children }: { value: State; children: Rea
     resultSettings: value.resultSettings,
     resultMessage: value.resultMessage,
     resultMode: value.resultMode,
+    resultVersion: value.resultVersion,
     searching: value.searching,
   });
   const guidance = useStableObject({

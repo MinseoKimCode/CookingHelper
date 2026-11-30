@@ -103,7 +103,7 @@ const provider = http.createServer(async (req, res) => {
         reason: 'E2E 독립 검토를 통과했어요.',
       })),
     };
-  } else if (schema.recipes) {
+  } else if (schema.recipes || schema.menus) {
     const servings = embeddedJson(prompt)['설정']?.servings || 2;
     result = {
       recipes: [
@@ -129,6 +129,20 @@ const provider = http.createServer(async (req, res) => {
         ),
       ],
     };
+    // Recommendation first picks menus, then writes each picked menu in its own request.
+    const menuText = prompt.split('정확히 1개를 넣으세요: ')[1];
+    if (schema.menus)
+      result = {
+        menus: result.recipes.map((r) => ({
+          name: r.name,
+          method: r.method,
+          mainIngredient: r.ingredients[0].name,
+        })),
+      };
+    else if (menuText) {
+      const picked = JSON.parse(menuText).name;
+      result.recipes = result.recipes.filter((r) => r.name === picked);
+    }
   } else if (schema.ingredients) result = { ingredients: ['달걀', '토마토'] };
   else if (schema.explanation) result = { explanation: 'E2E 설명이에요.' };
   else result = { title: 'E2E 길라잡이', message: '불 세기를 중약불로 유지해주세요.' };

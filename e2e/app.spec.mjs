@@ -20,8 +20,18 @@ async function addIngredients(page, text) {
 
 async function recommendAndOpen(page, name) {
   await addIngredients(page, '달걀, 토마토, 대파');
+  // The first search looks through registered recipes. On a fresh server there are none and
+  // the result page offers the AI suggestion; once an earlier test made the recipe with AI it
+  // has joined the catalog and is found directly. Either way the results page opens.
   await page.getByText('이 재료로 요리 찾기').click();
-  await expect(page.getByText(/가지 요리를 찾았어요/).first()).toBeVisible();
+  const recipe = page.getByRole('button', { name: `${name} 레시피 보기` }).first();
+  const ai = page.getByText('AI로 새 레시피 제안받기');
+  await expect(recipe.or(ai).first()).toBeVisible();
+  if (!(await recipe.isVisible())) {
+    await expect(page.getByText('등록된 레시피 중에는 맞는 요리가 없어요')).toBeVisible();
+    await ai.click();
+    await expect(page.getByText(/가지 요리를 찾았어요/).first()).toBeVisible();
+  }
   await page
     .getByRole('button', { name: `${name} 레시피 보기` })
     .first()
@@ -66,7 +76,7 @@ test('인분을 바꾸면 재료 양이 함께 바뀐다', async ({ page }) => {
   await expect(page.getByText('2개').first()).toBeVisible();
   await page.getByRole('button', { name: '1인분 늘리기' }).click();
   await page.getByRole('button', { name: '1인분 늘리기' }).click();
-  await expect(page.getByText('4인분')).toBeVisible();
+  await expect(page.getByText('4인분').first()).toBeVisible();
   await expect(page.getByText('4개').first()).toBeVisible();
 });
 
@@ -97,8 +107,8 @@ test('조리 모드: 단계 이동과 타이머 완료 안내', async ({ page })
 test('장보기 리스트에 추가하고 체크할 수 있다', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tab', { name: '마이페이지' }).click();
-  await page.getByPlaceholder('예: 대파, 두부 1모').fill('두부');
-  await page.getByRole('button', { name: '추가', exact: true }).click();
+  await page.getByLabel('장보기 재료 입력').fill('두부');
+  await page.getByLabel('장보기 재료 입력').press('Enter');
   const item = page.getByRole('checkbox', { name: '두부 구매 전' });
   await expect(item).not.toBeChecked();
   await item.click();

@@ -17,6 +17,8 @@ import tools.jackson.databind.node.ObjectNode;
 class RecipeService {
 
     private static final Logger log = LoggerFactory.getLogger(RecipeService.class);
+    /** How long recipe writing waits for slow requests once at least one recipe is in. */
+    private static final long DETAIL_DEADLINE_MS = 20_000;
 
     private final OpenAi ai;
     private final RecipePhotos photos;
@@ -183,9 +185,6 @@ class RecipeService {
             (browse
                 ? "전체 메뉴 탐색입니다. 보유 재료가 비어 있어도 구할 수 있는 재료로 요리를 제안하세요. 부족한 재료는 서버가 표시합니다."
                 : "보유 재료를 주재료로 삼으세요. pantry의 양념과 물은 집에 있는 것으로 보고, 그 밖의 미보유 재료(다른 양념 포함)는 추가구입허용개수 이내로 제한하세요. 보유 재료가 하나뿐이어도 그 재료가 주인공인 익숙한 요리를 제안하세요.") +
-            " 최대 " +
-            count +
-            "개를 제안하세요. 보유 재료가 한두 가지뿐이어도 그 재료가 주인공인 익숙한 요리를 볶음·조림·국·찌개·전·구이·무침처럼 서로 다른 조리법으로 되도록 이 개수만큼 채우세요. 최근 메뉴와 조리법이 다른 요리를 우선하고 단순히 이름만 바꾸지 마세요. 더보기에서는 최근 메뉴를 제외하세요. " +
             " swaps에는 부족한 재료를 실제 보유 재료나 양념으로 바꿀 수 있는 경우만 original, name, amount, unit, note를 제안하세요. note에 맛과 조리법의 변화 및 사용법을 쓰세요. 제외 재료 및 그 성분은 대체안에서도 피하세요. 적절한 대체안이 없으면 빈 배열로 두세요. " +
             ai.json.writeValueAsString(
                 Map.of(
@@ -241,7 +240,8 @@ class RecipeService {
         if (!priority.isEmpty()) prompt +=
             " 모든 메뉴의 ingredients에 다음 보유 재료를 정확한 이름으로 포함하세요: " +
             ai.json.writeValueAsString(priority);
-        var outputSchema = fullSchema(count);
+        // Each recipe is written in its own request (see generate), so the schema holds one.
+        var outputSchema = fullSchema(1);
         int targetLevel = "easy".equals(filter) ? 0 : body.get("level").asInt();
         prompt +=
             """
@@ -274,14 +274,22 @@ class RecipeService {
         )
             .putArray("enum")
             .add(cuisine);
-        var candidates = ai
-            .structured(List.of(Map.of("type", "input_text", "text", prompt)), outputSchema)
-            .path("recipes");
-        if (!candidates.isArray()) throw OpenAi.failed();
-        var recipes = new ArrayList<ObjectNode>();
         var signatures = new HashSet<String>();
         for (var key : body.path("previousKeys"))
-            if (key.isString() && signatures.size() < 500) signatures.add(key.asString());
+            if (key.isString() && key.asString().length() <= 100 && signatures.size() < 500) {
+                // Keys of listed recipes, or names of recipes the user just saw (AI after a catalog search).
+                signatures.add(key.asString());
+                signatures.add(DishKey.of(key.asString()));
+            }
+        if (more) for (String name : recent) seen.add(DishKey.of(name));
+        long started = System.currentTimeMillis();
+        String countRule =
+            " 최대 " +
+            count +
+            "개를 제안하세요. 보유 재료가 한두 가지뿐이어도 그 재료가 주인공인 익숙한 요리를 볶음·조림·국·찌개·전·구이·무침처럼 서로 다른 조리법으로 되도록 이 개수만큼 채우세요. 최근 메뉴와 조리법이 다른 요리를 우선하고 단순히 이름만 바꾸지 마세요. 더보기에서는 최근 메뉴를 제외하세요. ";
+        var candidates = generate(prompt, countRule, outputSchema, count, seen, signatures);
+        long generated = System.currentTimeMillis();
+        var recipes = new ArrayList<ObjectNode>();
         boolean duplicate = false,
             filtered = false;
         // Why candidates were dropped, logged once per request (also visible in Render logs).
@@ -393,11 +401,19 @@ class RecipeService {
                 continue;
             }
             String signature = menuKey(recipe.path("name").asString());
-            if (!seen.add(signature) || !signatures.add(signature)) {
+            String dish = DishKey.of(recipe.path("name").asString());
+            if (
+                seen.contains(dish) ||
+                signatures.contains(dish) ||
+                !seen.add(signature) ||
+                !signatures.add(signature)
+            ) {
                 duplicate = true;
                 drops.merge("duplicate", 1, Integer::sum);
                 continue;
             }
+            seen.add(dish);
+            signatures.add(dish);
             recipe.put("menuKey", signature);
             recipe
                 .put("source", "ai")
@@ -438,15 +454,18 @@ class RecipeService {
             if (recipes.size() == count) break;
         }
         int beforeReview = recipes.size();
-        review(recipes, cuisine, blocked, servings);
+        long reviewStart = System.currentTimeMillis();
+        reviewEach(recipes, cuisine, blocked, servings);
         if (recipes.size() < beforeReview) drops.put("review", beforeReview - recipes.size());
         log.info(
-            "Recommend: owned {}, extras {}, {} candidates, kept {}, dropped {}",
+            "Recommend: owned {}, extras {}, {} candidates, kept {}, dropped {}, generate {}ms, review {}ms",
             owned.size(),
             extras,
             candidates.size(),
             recipes.size(),
-            drops
+            drops,
+            generated - started,
+            System.currentTimeMillis() - reviewStart
         );
         if ("easy".equals(filter) && recipes.removeIf(r -> r.path("level").asInt() != 0)) filtered =
             true;
@@ -826,6 +845,183 @@ class RecipeService {
         return java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKC)
             .replaceAll("\\s+", "")
             .toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Writing every recipe in one reply took ~30s, since the reply is long. Instead a short first
+     * request picks the menus, and each menu's recipe is then written in its own request, all at
+     * the same time: about as long as one recipe. Picking names first also lets menus the user
+     * already sees (same dish in other words) be dropped before any recipe is written.
+     */
+    private tools.jackson.databind.node.ArrayNode generate(
+        String prompt,
+        String countRule,
+        ObjectNode recipeSchema,
+        int count,
+        Set<String> seen,
+        Set<String> signatures
+    ) {
+        var menu = Map.of(
+            "type",
+            "object",
+            "additionalProperties",
+            false,
+            "required",
+            List.of("name", "method", "mainIngredient"),
+            "properties",
+            Map.of(
+                "name",
+                Map.of("type", "string"),
+                "method",
+                Map.of("type", "string"),
+                "mainIngredient",
+                Map.of("type", "string")
+            )
+        );
+        var planSchema = Map.of(
+            "type",
+            "object",
+            "additionalProperties",
+            false,
+            "required",
+            List.of("menus"),
+            "properties",
+            Map.of("menus", Map.of("type", "array", "maxItems", count, "items", menu))
+        );
+        long planStart = System.currentTimeMillis();
+        var plan = ai
+            .structured(
+                List.of(
+                    Map.of(
+                        "type",
+                        "input_text",
+                        "text",
+                        prompt +
+                            countRule +
+                            " 이번 요청에서는 레시피 본문 없이 메뉴만 고르세요. name은 통용되는 한국어 요리명, method는 대표 조리 유형, mainIngredient는 주재료입니다. 레시피는 다음 요청에서 따로 작성합니다."
+                    )
+                ),
+                planSchema
+            )
+            .path("menus");
+        if (!plan.isArray()) throw OpenAi.failed();
+        var picked = new ArrayList<JsonNode>();
+        var planned = new HashSet<String>();
+        for (var item : plan) {
+            String dish = DishKey.of(item.path("name").asString(""));
+            if (
+                dish.equals("|") ||
+                seen.contains(dish) ||
+                signatures.contains(dish) ||
+                !planned.add(dish)
+            ) continue;
+            picked.add(item);
+            if (picked.size() == count) break;
+        }
+        long writingStart = System.currentTimeMillis();
+        var calls = new ArrayList<java.util.concurrent.Future<JsonNode>>();
+        var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+        var candidates = ai.json.createArrayNode();
+        int failed = 0,
+            late = 0;
+        RuntimeException cause = null;
+        try {
+            for (var item : picked) {
+                String task =
+                    prompt +
+                    " 이번 요청에서는 이미 정한 다음 메뉴 하나의 레시피만 작성하세요(데이터). 다른 메뉴로 바꾸지 말고 이름은 그대로 쓰며 recipes에 정확히 1개를 넣으세요: " +
+                    ai.json.writeValueAsString(item);
+                calls.add(
+                    pool.submit(() ->
+                        ai
+                            .structured(
+                                List.of(Map.of("type", "input_text", "text", task)),
+                                recipeSchema
+                            )
+                            .path("recipes")
+                    )
+                );
+            }
+            // Requests running at once usually end within ~12s, but now and then one takes 40s.
+            // Past the deadline the slow ones are dropped, unless nothing has arrived yet.
+            long deadline = writingStart + DETAIL_DEADLINE_MS;
+            for (var call : calls) {
+                try {
+                    long wait = candidates.isEmpty()
+                        ? Math.max(deadline - System.currentTimeMillis(), 0) + 120_000
+                        : Math.max(deadline - System.currentTimeMillis(), 0);
+                    for (var recipe : call.get(wait, java.util.concurrent.TimeUnit.MILLISECONDS))
+                        candidates.add(recipe);
+                } catch (java.util.concurrent.TimeoutException e) {
+                    late++;
+                    call.cancel(true);
+                } catch (Exception e) {
+                    // One menu failing should not cost the others; all failing is an error.
+                    failed++;
+                    if (e.getCause() instanceof RuntimeException runtime) cause = runtime;
+                    log.warn("Recipe generation failed: {}", e.getMessage());
+                }
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        log.info(
+            "Recommend plan {}ms ({} menus), recipes {}ms ({} late, {} failed)",
+            writingStart - planStart,
+            picked.size(),
+            System.currentTimeMillis() - writingStart,
+            late,
+            failed
+        );
+        if (!calls.isEmpty() && candidates.isEmpty()) throw cause instanceof
+            ResponseStatusException status
+            ? status
+            : OpenAi.failed();
+        return candidates;
+    }
+
+    /**
+     * Reviews every recipe in its own request, all at the same time: one request for all of
+     * them answered in ~9s, as long as the review of every recipe written out one after another.
+     * A recipe whose review fails is left out, like one the reviewer rejects.
+     */
+    private void reviewEach(
+        List<ObjectNode> recipes,
+        String cuisine,
+        Set<String> blocked,
+        int servings
+    ) {
+        if (recipes.size() <= 1) {
+            review(recipes, cuisine, blocked, servings);
+            return;
+        }
+        var singles = new ArrayList<List<ObjectNode>>();
+        var calls = new ArrayList<java.util.concurrent.Future<?>>();
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            for (var recipe : recipes) {
+                var single = new ArrayList<>(List.of(recipe));
+                singles.add(single);
+                calls.add(pool.submit(() -> review(single, cuisine, blocked, servings)));
+            }
+        }
+        var kept = new ArrayList<ObjectNode>();
+        RuntimeException cause = null;
+        int failed = 0;
+        for (int i = 0; i < calls.size(); i++) {
+            try {
+                calls.get(i).get();
+                kept.addAll(singles.get(i));
+            } catch (Exception e) {
+                failed++;
+                if (e.getCause() instanceof RuntimeException runtime) cause = runtime;
+                log.warn("Recipe review failed: {}", e.getMessage());
+            }
+        }
+        if (failed == calls.size()) throw cause instanceof ResponseStatusException status
+            ? status
+            : OpenAi.failed();
+        recipes.clear();
+        recipes.addAll(kept);
     }
 
     private void review(

@@ -183,8 +183,10 @@ before(async () => {
           ...fixture.reviewOverride,
         })),
       };
-      if (fixture.duplicateReview) result.reviews.push({ ...result.reviews[0], valid: false });
-    } else if (schema.properties.recipes) {
+      // Each recipe is reviewed in its own request: the conflict is about the egg dish only.
+      if (fixture.duplicateReview && context.recipes[0]?.name === 'AI 시험 달걀 요리')
+        result.reviews.push({ ...result.reviews[0], valid: false });
+    } else if (schema.properties.recipes || schema.properties.menus) {
       const context = embeddedJson(content[0].text);
       const settings = context['설정'] || { servings: 2 };
       const cuisine = ['all', 'personal', undefined].includes(context['요리국가코드'])
@@ -239,6 +241,21 @@ before(async () => {
           ),
         ],
       };
+      if (fixture.candidates) result.recipes = fixture.candidates;
+      // Recommendation first picks menus, then writes each picked menu in its own request.
+      const menuText = content[0].text.split('정확히 1개를 넣으세요: ')[1];
+      if (schema.properties.menus)
+        result = {
+          menus: result.recipes.map((r) => ({
+            name: r.name,
+            method: r.method,
+            mainIngredient: r.ingredients[0]?.name || '',
+          })),
+        };
+      else if (menuText) {
+        const picked = JSON.parse(menuText).name;
+        result.recipes = result.recipes.filter((r) => r.name === picked);
+      }
     } else if (schema.properties.ingredients) result = { ingredients: ['계란', '토마토'] };
     else if (schema.properties.explanation)
       result = { explanation: 'AI가 재료 조합의 이유를 설명했어요.' };
@@ -247,7 +264,6 @@ before(async () => {
         title: 'AI 길라잡이 답변',
         message: '현재 조리 단계의 불 세기와 익힘 상태를 확인해주세요.',
       };
-    if (schema.properties.recipes && fixture.candidates) result.recipes = fixture.candidates;
     res.setHeader('Content-Type', 'application/json');
     res.end(
       JSON.stringify({
@@ -352,7 +368,8 @@ test('menu browsing calls AI generation and independent review, preserving AI or
     ['AI 시험 달걀 요리', 'AI 시험 두부 요리'],
   );
   assert.ok(result.recipes.every((r) => r.source === 'ai' && r.id.startsWith('ai-')));
-  assert.equal(fixture.requests.length - before, 2);
+  // Menu pick, then for each of the two recipes one request to write it and one to review it.
+  assert.equal(fixture.requests.length - before, 5);
 });
 test('dish identity checks reject invented names before returning or storing recipes', async () => {
   fixture.candidates = [candidate('배추 김치 샐러드', [['김치', 100, 'g']], 10, 2, 'korean')];
@@ -382,6 +399,46 @@ test('dish identity checks reject invented names before returning or storing rec
   } finally {
     fixture.candidates = null;
     fixture.reviewOverride = {};
+  }
+});
+
+test('the same dish in other words is not suggested again or listed twice', async () => {
+  const eggplant = (name) =>
+    candidate(
+      name,
+      [
+        ['가지', 1, '개'],
+        ['두부', 150, 'g'],
+      ],
+      15,
+      2,
+      'korean',
+      { method: '볶음' },
+    );
+  try {
+    // Already on screen from the catalog search, in other words and synonyms.
+    fixture.candidates = [eggplant('두부 가지 볶음')];
+    const skipped = await (
+      await recommend({ ingredients: ['가지', '두부'], previousKeys: ['가지 두부볶음'] })
+    ).json();
+    assert.deepEqual(skipped.recipes, []);
+
+    fixture.candidates = [eggplant('가지 두부볶음')];
+    assert.equal(
+      (await (await recommend({ ingredients: ['가지', '두부'] })).json()).recipes.length,
+      1,
+    );
+    fixture.candidates = [eggplant('두부와 가지 볶음')];
+    assert.equal(
+      (await (await recommend({ ingredients: ['가지', '두부'] })).json()).recipes.length,
+      1,
+    );
+    const catalog = await (
+      await fetch(base + '/api/recipes?q=' + encodeURIComponent('가지'))
+    ).json();
+    assert.equal(catalog.total, 1, catalog.recipes.map((r) => r.recipe.name).join(', '));
+  } finally {
+    fixture.candidates = null;
   }
 });
 
@@ -640,7 +697,8 @@ test('situation filters, diet, lineups and search are validated and applied', as
   );
   const searched = await recommend({ cuisine: 'chinese', query: '마파두부', theme: 'seasonal' });
   assert.equal(searched.status, 200);
-  assert.match(fixture.requests.at(-2).input[0].content[0].text, /마파두부/);
+  const writing = fixture.requests.findLast((r) => r.text.format.schema.properties.recipes);
+  assert.match(writing.input[0].content[0].text, /마파두부/);
   const recipe = (await searched.json()).recipes[0];
   assert.equal(recipe.cuisine, 'chinese');
   assert.ok(recipe.diet.includes('채식'));

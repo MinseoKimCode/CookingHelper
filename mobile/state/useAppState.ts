@@ -33,6 +33,9 @@ export function useAppState() {
   const [resultSettings, setResultSettings] = useState<Settings>(defaultSettings);
   const [resultMessage, setResultMessage] = useState('');
   const [resultMode, setResultMode] = useState('');
+  // Counts finished new searches, so the results page opens even when nothing matched
+  // (it holds the "AI로 새 레시피 제안받기" button for that case).
+  const [resultVersion, setResultVersion] = useState(0);
   const [searching, setSearching] = useState(false);
   const generation = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
@@ -326,7 +329,13 @@ export function useAppState() {
           recentMenus: more
             ? [...new Set([...results.map((r) => r.name), ...recent.current])].slice(0, 120)
             : recent.current,
-          previousKeys: more ? results.flatMap((r) => (r.menuKey ? [r.menuKey] : [])) : [],
+          // Asking AI right after a catalog search: skip the dishes already on screen, even
+          // under another name (the server compares dish keys).
+          previousKeys: more
+            ? results.flatMap((r) => (r.menuKey ? [r.menuKey] : []))
+            : mode === 'ai' && resultMode === 'stored'
+              ? results.map((r) => r.name)
+              : [],
         },
         controller.signal,
       );
@@ -349,6 +358,7 @@ export function useAppState() {
       setResultSettings(input);
       setResultMessage(result.message || '');
       setResultMode(result.mode);
+      if (!more) setResultVersion((v) => v + 1);
       setTab('recipes');
       reactGuide(
         result.recipes.length
@@ -434,6 +444,7 @@ export function useAppState() {
     resultSettings,
     resultMessage,
     resultMode,
+    resultVersion,
     searching,
     recommend,
     cancelSearch,

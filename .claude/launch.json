@@ -15,6 +15,13 @@
       "autoPort": false
     },
     {
+      "name": "e2e-server",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["e2e/serve.mjs"],
+      "port": 3100,
+      "autoPort": false
+    },
+    {
       "name": "api",
       "runtimeExecutable": "node",
       "runtimeArgs": ["scripts/start.mjs"],

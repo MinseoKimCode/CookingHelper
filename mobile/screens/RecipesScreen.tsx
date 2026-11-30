@@ -33,6 +33,8 @@ import {
 } from '../types';
 
 type View_ = 'home' | 'explore' | 'ranking' | 'videos' | 'personal';
+/** The last finished search whose results page was opened (see the effect in RecipesScreen). */
+let shownResultVersion = 0;
 type CatalogSort = 'latest' | 'popular' | 'rating' | 'time' | 'calories' | 'name';
 const sorts: { value: CatalogSort; label: string }[] = [
   { value: 'latest', label: '최신순' },
@@ -292,13 +294,15 @@ function RecipesScreenContent({
       setView('explore');
     }
   }, [initialQuery]);
-  // New personal recommendations open their list as soon as they arrive.
-  const firstResult = app.results[0]?.id;
-  const seen = useRef(firstResult);
+  // A finished new search opens its list, also when nothing matched: that page offers the
+  // AI suggestion, which would otherwise be out of reach after an empty catalog search.
+  // Kept outside the component: a search started on 내 냉장고 mounts this screen only after
+  // its result arrived, and that result must still open.
   useEffect(() => {
-    if (firstResult && firstResult !== seen.current && !savedOnly) setView('personal');
-    seen.current = firstResult;
-  }, [firstResult]);
+    if (savedOnly || app.resultVersion === shownResultVersion) return;
+    shownResultVersion = app.resultVersion;
+    setView('personal');
+  }, [app.resultVersion]);
   useGuideActivity(
     generating
       ? {
@@ -591,7 +595,11 @@ function RecipesScreenContent({
             ? listRows(app.results)
             : !app.searching && (
                 <Empty
-                  title="아직 추천받은 메뉴가 없어요"
+                  title={
+                    app.resultMode === 'stored'
+                      ? '등록된 레시피 중에는 맞는 요리가 없어요'
+                      : '아직 추천받은 메뉴가 없어요'
+                  }
                   message={
                     app.resultMessage || '홈에서 냉장고 재료를 입력하고 맞춤 레시피를 찾아보세요.'
                   }
