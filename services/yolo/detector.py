@@ -105,7 +105,8 @@ class Detector:
         # otherwise allocate ~300MB, even when the model later resizes it again.
         if max(photo.size) > 640:
             photo = ImageOps.contain(photo, (640, 640))
-        with self.torch.inference_mode():
+        # CPU mixed precision bounds activation memory as well as image size.
+        with self.torch.inference_mode(), self.torch.autocast("cpu", dtype=self.torch.bfloat16):
             out = self.model([self.transform(photo)])[0]
         rows = [
             [*box, score, label]

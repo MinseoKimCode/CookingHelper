@@ -11,7 +11,10 @@ from detector import Detector, InvalidPhoto, MAX_BYTES, format_detections, open_
 class DetectionTests(unittest.TestCase):
     def test_large_photo_is_bounded_before_tensor_conversion_and_boxes_still_align(self):
         detector = object.__new__(Detector)
-        detector.torch = SimpleNamespace(inference_mode=nullcontext)
+        detector.torch = SimpleNamespace(
+            inference_mode=nullcontext, bfloat16="bfloat16",
+            autocast=lambda *args, **kwargs: nullcontext(),
+        )
         detector.names = {1: "apple"}
         detector.confidence = 0.35
         sizes = []
