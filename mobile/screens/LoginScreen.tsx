@@ -12,6 +12,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '../components/BrandLogo';
 import { Button, Field } from '../components/ui';
 import { useAccount } from '../state/AccountProvider';
+import { LEGAL, openLegal } from '../legal';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, ui } from '../theme';
 
 const EMAIL = /^\S+@\S+\.\S+$/;
@@ -29,10 +31,12 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  // Sign-up needs agreement to the terms and privacy policy, and age 14 or over (Korean law).
+  const [agreed, setAgreed] = useState(false);
   const signUp = mode === 'signUp';
   const emailOk = EMAIL.test(email.trim());
   const mismatch = signUp && !!confirm && confirm !== password;
-  const valid = emailOk && password.length >= 6 && (!signUp || confirm === password);
+  const valid = emailOk && password.length >= 6 && (!signUp || (confirm === password && agreed));
 
   async function run(work: () => Promise<void>, done = '') {
     setBusy(true);
@@ -113,6 +117,35 @@ export function LoginScreen() {
                 />
               )}
               {mismatch && <Text style={ui.error}>비밀번호가 서로 달라요.</Text>}
+              {signUp && (
+                <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                  <Pressable
+                    accessibilityRole="checkbox"
+                    aria-checked={agreed}
+                    accessibilityLabel="만 14세 이상이며 이용약관과 개인정보처리방침에 동의합니다"
+                    onPress={() => setAgreed((value) => !value)}
+                    hitSlop={8}
+                  >
+                    <Ionicons
+                      name={agreed ? 'checkbox' : 'square-outline'}
+                      size={22}
+                      color={agreed ? colors.green : colors.muted}
+                    />
+                  </Pressable>
+                  <Text style={[ui.muted, { flex: 1 }]}>
+                    (필수) 만 14세 이상이며,{' '}
+                    <Text style={s.link} onPress={() => openLegal('terms')}>
+                      {LEGAL.terms.label}
+                    </Text>
+                    과{' '}
+                    <Text style={s.link} onPress={() => openLegal('privacy')}>
+                      {LEGAL.privacy.label}
+                    </Text>
+                    에 동의합니다. 사진 인식과 AI 기능을 쓰면 재료 정보와 사진이 해외(OpenAI)로
+                    전송될 수 있어요.
+                  </Text>
+                </View>
+              )}
               {!!error && <Text style={ui.error}>{error}</Text>}
               {!!message && <Text style={ui.muted}>{message}</Text>}
               <Button large busy={busy} disabled={!valid || busy} onPress={submit}>
@@ -153,6 +186,15 @@ export function LoginScreen() {
                 </Text>
               </Text>
             </Pressable>
+            <Text style={[ui.muted, { textAlign: 'center', fontSize: 13 }]}>
+              <Text style={s.link} onPress={() => openLegal('terms')}>
+                {LEGAL.terms.label}
+              </Text>
+              {'  ·  '}
+              <Text style={s.link} onPress={() => openLegal('privacy')}>
+                {LEGAL.privacy.label}
+              </Text>
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -164,4 +206,5 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1, justifyContent: 'center', padding: 20 },
   box: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: 16 },
+  link: { color: colors.sub, textDecorationLine: 'underline' },
 });

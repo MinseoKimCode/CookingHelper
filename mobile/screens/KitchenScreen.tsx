@@ -14,6 +14,7 @@ import { useGuideActivity } from '../hooks/useGuideActivity';
 import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
 import { ingredientInfo } from '../ingredientInfo';
 import { ingredientSet, uniqueIngredients } from '../ingredientNames';
+import { LEGAL, openLegal } from '../legal';
 import { colors, ui } from '../theme';
 import { dietOptions, type VideoAnalysis } from '../types';
 
@@ -641,6 +642,20 @@ function KitchenScreenContent() {
         {backupOpen && <DataBackup />}
       </View>
       {/* Admin-only, so it sits at the very bottom as a quiet link rather than its own card. */}
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
+        {(['terms', 'privacy'] as const).map((kind) => (
+          <Pressable
+            key={kind}
+            accessibilityRole="link"
+            onPress={() => openLegal(kind)}
+            hitSlop={8}
+          >
+            <Text style={{ color: colors.muted, fontSize: 13, textDecorationLine: 'underline' }}>
+              {LEGAL[kind].label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
       <ModerationPanel />
     </LayoutScrollView>
   );
