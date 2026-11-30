@@ -35,6 +35,8 @@ export type SyncStatus = 'off' | 'signedOut' | 'syncing' | 'synced' | 'error';
 interface Account {
   enabled: boolean;
   email: string | null;
+  /** Signed in as a guest (anonymous account): data lives on this device until upgraded. */
+  guest: boolean;
   status: SyncStatus;
   /** Still finding out who is signed in, or loading their kitchen right after sign-in. */
   checking: boolean;
@@ -42,6 +44,9 @@ interface Account {
   needsSignIn: boolean;
   signUp: (email: string, password: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  signInGuest: () => Promise<void>;
+  /** Keeps the guest's kitchen and posts under a new email account. */
+  upgrade: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
@@ -81,6 +86,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [status, setStatus] = useState<SyncStatus>(enabled ? 'signedOut' : 'off');
   const [attempt, setAttempt] = useState(0);
+  const [, setRevision] = useState(0);
   const [authKnown, setAuthKnown] = useState(!enabled);
   // The user whose sign-in merge has finished (or failed, so they still get in and can retry).
   const [loadedUid, setLoadedUid] = useState<string | null>(null);
@@ -200,6 +206,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const value: Account = {
     enabled,
     email: user?.email ?? null,
+    guest: !!user?.isAnonymous,
     status,
     checking: enabled && (!authKnown || (!!user && loadedUid !== user.uid)),
     needsSignIn: enabled && authKnown && !user,
@@ -208,6 +215,15 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     },
     signIn: async (email, password) => {
       await friendly(cloud.signIn(email, password));
+    },
+    signInGuest: async () => {
+      await friendly(cloud.signInGuest());
+    },
+    upgrade: async (email, password) => {
+      await push();
+      // Same user id, so the sync keeps going; Firebase updates the user in place, so redraw.
+      await friendly(cloud.upgradeGuest(email, password));
+      setRevision((n) => n + 1);
     },
     resetPassword: (email) => friendly(cloud.resetPassword(email)),
     signOut: async () => {

@@ -186,6 +186,25 @@ export function LoginScreen() {
                 </Text>
               </Text>
             </Pressable>
+            {/* Try first, sign up later: a guest keeps everything when it becomes an account. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+              <Text style={[ui.muted, { fontSize: 13 }]}>또는</Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: colors.line }} />
+            </View>
+            <Button
+              large
+              secondary
+              icon="person-outline"
+              disabled={busy}
+              onPress={() => void run(() => account.signInGuest())}
+            >
+              게스트로 시작하기
+            </Button>
+            <Text style={[ui.muted, { textAlign: 'center', fontSize: 13, lineHeight: 19 }]}>
+              가입 없이 바로 써요. 기록은 이 기기에만 이어지고, 마이페이지에서 언제든 계정으로 바꿀
+              수 있어요. 시작하면 만 14세 이상이며 아래 약관과 방침에 동의한 것으로 봐요.
+            </Text>
             <Text style={[ui.muted, { textAlign: 'center', fontSize: 13 }]}>
               <Text style={s.link} onPress={() => openLegal('terms')}>
                 {LEGAL.terms.label}

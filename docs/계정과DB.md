@@ -11,11 +11,11 @@ Firebase 설정값이 없으면 로그인 창 없이 이전과 똑같이 동작�
 
 ## 데이터 구조
 
-| 경로 | 내용 |
-| --- | --- |
-| `users/{uid}` | `settings`(냉장고 재료, 기본 양념, 재고, 장보기, 제외 재료, 식단 등), `nickname`, `updatedAt` |
-| `users/{uid}/savedRecipes/{id}` | 저장한 레시피 1개 (`json` 문자열, 목록 순서용 `savedAt`) |
-| `users/{uid}/cookLogs/{id}` | 요리 기록 1개 |
+| 경로                            | 내용                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `users/{uid}`                   | `settings`(냉장고 재료, 기본 양념, 재고, 장보기, 제외 재료, 식단 등), `nickname`, `updatedAt` |
+| `users/{uid}/savedRecipes/{id}` | 저장한 레시피 1개 (`json` 문자열, 목록 순서용 `savedAt`)                                      |
+| `users/{uid}/cookLogs/{id}`     | 요리 기록 1개                                                                                 |
 
 보안 규칙([firestore.rules](../firestore.rules)): 로그인한 본인의 문서만 읽고 쓸 수 있고, 그 밖은 모두 거부합니다.
 
@@ -26,13 +26,17 @@ Firebase 설정값이 없으면 로그인 창 없이 이전과 똑같이 동작�
   처음 가입한 계정에는 기기 데이터를 그대로 올립니다.
 - **로그아웃**: 남은 변경을 저장한 뒤 이 기기의 주방 데이터를 비웁니다(공용 기기에서 다음 사람이 보지 않도록).
 - **회원 탈퇴**: 비밀번호를 다시 확인한 뒤 계정의 모든 문서와 계정을 삭제합니다(스토어 심사 필수 기능).
+- **게스트로 시작하기**: Firebase 익명 계정으로 바로 들어갑니다. 데이터는 일반 계정처럼 Firestore에 저장되지만 다시 로그인할
+  방법이 없어 이 기기에서만 이어집니다. 마이페이지 **계정 만들기**로 이메일 계정이 되면(같은 uid) 모든 기록과 커뮤니티 글이
+  그대로 남습니다. **게스트 끝내기**는 회원 탈퇴와 같이 커뮤니티 글·Firestore 문서·익명 계정을 지웁니다(비밀번호 확인 없음).
 - 같은 계정으로 앱을 다시 켜면, 마지막 동기화 이후 **바뀐 쪽**을 반영합니다(이 기기에서만 바꿨으면 이 기기, 다른 기기에서만
   바꿨으면 계정, 양쪽 다 바꿨으면 이 기기). 저장 전에 앱을 닫아도 변경이 사라지지 않습니다. 실시간 반영은 하지 않습니다.
 
 ## Firebase 프로젝트 만들기 (최초 1회)
 
 1. https://console.firebase.google.com → **프로젝트 추가** (Google 애널리틱스는 꺼도 됩니다)
-2. **Build → Authentication → 시작하기 → 로그인 방법 → 이메일/비밀번호** 사용 설정
+2. **Build → Authentication → 시작하기 → 로그인 방법 → 이메일/비밀번호** 사용 설정, 같은 화면에서
+   **익명**도 사용 설정(게스트로 시작하기용 — 꺼져 있으면 "게스트로 시작하기가 아직 켜져 있지 않아요"가 떠요)
 3. **Build → Firestore Database → 데이터베이스 만들기**
    - 위치: `asia-northeast3 (서울)`, **프로덕션 모드**로 시작
    - **규칙** 탭에 [firestore.rules](../firestore.rules) 내용을 붙여넣고 **게시**
@@ -41,12 +45,12 @@ Firebase 설정값이 없으면 로그인 창 없이 이전과 똑같이 동작�
 
 ## 설정값 넣기
 
-| 이름 | firebaseConfig 값 |
-| --- | --- |
-| `EXPO_PUBLIC_FIREBASE_API_KEY` | `apiKey` |
-| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | `authDomain` |
-| `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | `projectId` |
-| `EXPO_PUBLIC_FIREBASE_APP_ID` | `appId` |
+| 이름                               | firebaseConfig 값 |
+| ---------------------------------- | ----------------- |
+| `EXPO_PUBLIC_FIREBASE_API_KEY`     | `apiKey`          |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | `authDomain`      |
+| `EXPO_PUBLIC_FIREBASE_PROJECT_ID`  | `projectId`       |
+| `EXPO_PUBLIC_FIREBASE_APP_ID`      | `appId`           |
 
 - **로컬 개발**: 프로젝트 루트 `.env`에 추가하고 `npm.cmd start`를 다시 실행합니다.
 - **Render(웹)**: 한끼 서비스 **Environment**에 4개를 추가하고 재배포합니다. Dockerfile이 빌드할 때 웹 화면에 넣습니다.
@@ -60,13 +64,13 @@ OpenAI 키 같은 비밀값은 절대 `EXPO_PUBLIC_`로 넣지 마세요.
 Render 무료 서버는 재배포·재시작 때 디스크가 지워집니다. 서비스 계정 키를 설정하면 서버가 아래 컬렉션에 저장하고,
 켜질 때 다시 불러옵니다. 검색·정렬·랭킹은 지금처럼 서버 메모리의 H2가 처리합니다(Firestore 원본에서 매번 다시 만듦).
 
-| 컬렉션 | 내용 |
-| --- | --- |
-| `server_community` | 커뮤니티 글·댓글·좋아요 |
-| `server_recipe-stats` | 레시피 카탈로그(공공·AI·영상), 조회 기록, 리뷰, 숨김 |
-| `server_moderation` | 신고 |
+| 컬렉션                                   | 내용                                                                    |
+| ---------------------------------------- | ----------------------------------------------------------------------- |
+| `server_community`                       | 커뮤니티 글·댓글·좋아요                                                 |
+| `server_recipe-stats`                    | 레시피 카탈로그(공공·AI·영상), 조회 기록, 리뷰, 숨김                    |
+| `server_moderation`                      | 신고                                                                    |
 | `files_community`, `files_recipe-photos` | 글 사진, AI 레시피 사진과 설명 (문서 1개당 1MB 이하로 서버가 자동 축소) |
-| `server_meta` | 예전 JSON 파일을 한 번만 가져왔다는 표시 |
+| `server_meta`                            | 예전 JSON 파일을 한 번만 가져왔다는 표시                                |
 
 - 서버는 서비스 계정으로 접근하므로 보안 규칙과 무관하고, 앱(클라이언트)에서는 이 컬렉션을 읽을 수 없습니다.
 - Firebase Storage는 유료라 쓰지 않고, 사진은 Firestore 문서에 바이너리로 넣습니다.

@@ -133,6 +133,10 @@ export function authMessage(code: string): string {
       return '인터넷 연결을 확인해주세요.';
     case 'auth/requires-recent-login':
       return '보안을 위해 다시 로그인한 뒤 탈퇴해주세요.';
+    case 'auth/admin-restricted-operation':
+      return '게스트로 시작하기가 아직 켜져 있지 않아요. 이메일로 가입해 주세요.';
+    case 'auth/credential-already-in-use':
+      return '이미 가입된 이메일이에요. 다른 이메일을 쓰거나, 로그아웃 후 그 계정으로 로그인해 주세요.';
     case 'auth/operation-not-allowed':
       return '이메일 가입이 아직 켜져 있지 않아요. 관리자에게 문의해주세요.';
     default:

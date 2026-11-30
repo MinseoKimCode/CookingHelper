@@ -12,9 +12,11 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   EmailAuthProvider,
+  linkWithCredential,
   onAuthStateChanged,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
   type Auth,
@@ -75,6 +77,24 @@ function required() {
 }
 export const signUp = (email: string, password: string) =>
   createUserWithEmailAndPassword(required().auth, email.trim(), password);
+/**
+ * A guest: a Firebase anonymous account, so the kitchen still syncs and community posts still
+ * belong to someone. It lives on this device only until it is turned into an email account.
+ */
+export const signInGuest = () => signInAnonymously(required().auth);
+
+/** Turns the guest into an email account: same user id, so everything it saved stays. */
+export async function upgradeGuest(email: string, password: string) {
+  const user = required().auth.currentUser;
+  if (!user?.isAnonymous)
+    throw Object.assign(new Error('not a guest'), { code: 'auth/internal-error' });
+  const result = await linkWithCredential(
+    user,
+    EmailAuthProvider.credential(email.trim(), password),
+  );
+  return result.user;
+}
+
 export const signIn = (email: string, password: string) =>
   signInWithEmailAndPassword(required().auth, email.trim(), password);
 export const resetPassword = (email: string) =>
@@ -173,7 +193,9 @@ export async function deleteAccount(
   beforeDelete?: () => Promise<unknown>,
 ) {
   const { db } = required();
-  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, password));
+  // A guest has no password; Firebase lets a freshly signed-in anonymous user go without one.
+  if (!user.isAnonymous)
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, password));
   // Server-side data of this account (community posts), while the sign-in still proves who it is.
   if (beforeDelete) await beforeDelete();
   const [savedDocs, logDocs] = await Promise.all([
@@ -189,5 +211,13 @@ export async function deleteAccount(
   const b = writeBatch(db);
   b.delete(userDoc(db, user.uid));
   await b.commit();
-  await deleteUser(user);
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    // An old guest session cannot sign in again to prove itself; its data is already gone,
+    // so ending the session is all that is left (an empty sign-in record with no data remains).
+    if (!user.isAnonymous || (error as { code?: string }).code !== 'auth/requires-recent-login')
+      throw error;
+    await signOut(required().auth);
+  }
 }
