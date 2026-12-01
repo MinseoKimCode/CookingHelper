@@ -56,9 +56,12 @@ export const ui = StyleSheet.create({
   label: { fontSize: 15, fontWeight: '600', color: colors.ink, lineHeight: 22 },
   card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 14 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  // White with a border, so a field stands out on gray sheets (same gray as `fill`) and white cards alike.
   input: {
     borderRadius: radius.button,
-    backgroundColor: colors.fill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#D1D6DB',
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
