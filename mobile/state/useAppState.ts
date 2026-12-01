@@ -6,6 +6,7 @@ import { api, setDietProfile } from '../services/api';
 import { defaultSettings, loadStorage, saveStorage, type Stored } from '../services/storage';
 import type { CookLog, Recipe, Settings, ShoppingItem, Tab } from '../types';
 import { keepPhotos, localToday, mergeShopping } from '../recipeTools';
+import { sortLogs } from '../account';
 import { resolveGuide, type GuideActivity, type GuideMessage } from '../guide';
 
 export function useAppState() {
@@ -268,15 +269,25 @@ export function useAppState() {
     };
     setLogs((current) => keepPhotos([entry, ...current].slice(0, 500)));
   }
-  function updateLog(id: string, change: Partial<Pick<CookLog, 'rating' | 'memo' | 'photo'>>) {
+  function updateLog(
+    id: string,
+    change: Partial<Pick<CookLog, 'rating' | 'memo' | 'photo' | 'date'>>,
+  ) {
+    // A changed date can move the log, so the list is sorted again (newest first).
     setLogs((current) =>
       keepPhotos(
-        current.map((log) => {
-          if (log.id !== id) return log;
-          const next = { ...log, ...change, memo: (change.memo ?? log.memo).trim().slice(0, 300) };
-          if (!next.photo) delete next.photo;
-          return next;
-        }),
+        sortLogs(
+          current.map((log) => {
+            if (log.id !== id) return log;
+            const next = {
+              ...log,
+              ...change,
+              memo: (change.memo ?? log.memo).trim().slice(0, 300),
+            };
+            if (!next.photo) delete next.photo;
+            return next;
+          }),
+        ),
       ),
     );
   }

@@ -57,3 +57,10 @@ test('only the newest cooking logs keep their dish photo', async () => {
   assert.equal(kept.at(-1).photo, undefined);
   assert.equal(kept.length, logs.length);
 });
+
+test('shiftDate moves across month and year ends', async () => {
+  const { shiftDate } = await import('../mobile/recipeTools.ts');
+  assert.equal(shiftDate('2026-12-01', -1), '2026-11-30');
+  assert.equal(shiftDate('2026-12-31', 1), '2027-01-01');
+  assert.equal(shiftDate('2024-03-01', -1), '2024-02-29');
+});

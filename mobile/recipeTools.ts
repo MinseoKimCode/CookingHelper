@@ -80,6 +80,10 @@ export function daysUntil(date: string, today: string) {
     (Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000,
   );
 }
+/** The date `days` after (or before, if negative) a YYYY-MM-DD date. */
+export function shiftDate(date: string, days: number) {
+  return new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
+}
 export function localToday(now = new Date()) {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }

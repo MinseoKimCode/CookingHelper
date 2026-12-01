@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Button, Sheet } from './ui';
 import { DishPhoto } from './DishPhoto';
 import { Stars } from './RecipeFeedback';
 import { useKitchen } from '../state/AppProvider';
-import { cookStats, localToday, recentDays } from '../recipeTools';
+import { cookStats, localToday, recentDays, shiftDate } from '../recipeTools';
 import { colors, ui } from '../theme';
 import type { CookLog as Log } from '../types';
 
@@ -69,19 +70,67 @@ function EntrySheet({ log, onClose }: { log: Log; onClose: () => void }) {
   const [rating, setRating] = useState(log.rating);
   const [memo, setMemo] = useState(log.memo);
   const [photo, setPhoto] = useState(log.photo);
+  const [date, setDate] = useState(log.date);
   const [confirm, setConfirm] = useState(false);
+  const today = localToday();
   const recipe = app.saved.find((r) => r.id === log.recipeId);
-  const when = dayLabel(log.date);
-  const changed = rating !== log.rating || memo.trim() !== log.memo || photo !== log.photo;
+  const when = dayLabel(date);
+  const changed =
+    rating !== log.rating || memo.trim() !== log.memo || photo !== log.photo || date !== log.date;
   return (
     <Sheet visible title="요리 기록" onClose={onClose} contentKey={log.id}>
       <View style={{ gap: 16 }}>
         <View style={{ gap: 2 }}>
           <Text style={[ui.heading, { fontSize: 22 }]}>{log.name}</Text>
           <Text style={ui.muted}>
-            {when.month} {when.day}일 {when.weekday}요일 · {log.servings}인분
+            {log.servings}인분
             {log.calories ? ` · 1인분 약 ${log.calories}kcal` : ''}
           </Text>
+        </View>
+        {/* The day it was cooked, for a log saved later or on the wrong day. Never in the future. */}
+        <View style={{ gap: 6 }}>
+          <Text style={ui.label}>요리한 날</Text>
+          <View style={s.dateRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="하루 전으로"
+              hitSlop={6}
+              onPress={() => setDate(shiftDate(date, -1))}
+              style={s.dateStep}
+            >
+              <Ionicons name="chevron-back" size={20} color={colors.green} />
+            </Pressable>
+            <Text style={[ui.label, { flex: 1, textAlign: 'center' }]}>
+              {when.month} {when.day}일 {when.weekday}요일
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="하루 뒤로"
+              aria-disabled={date >= today}
+              disabled={date >= today}
+              hitSlop={6}
+              onPress={() => setDate(shiftDate(date, 1))}
+              style={[s.dateStep, date >= today && { opacity: 0.3 }]}
+            >
+              <Ionicons name="chevron-forward" size={20} color={colors.green} />
+            </Pressable>
+          </View>
+          <View style={ui.row}>
+            {[
+              { label: '오늘', value: today },
+              { label: '어제', value: shiftDate(today, -1) },
+              { label: '일주일 전', value: shiftDate(today, -7) },
+            ].map((option) => (
+              <Button
+                key={option.label}
+                small
+                secondary={date !== option.value}
+                onPress={() => setDate(option.value)}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </View>
         </View>
         <DishPhoto photo={photo} onChange={setPhoto} onError={app.setNotice} />
         <View style={{ gap: 6 }}>
@@ -106,7 +155,7 @@ function EntrySheet({ log, onClose }: { log: Log; onClose: () => void }) {
           icon="checkmark-outline"
           disabled={!changed}
           onPress={() => {
-            app.updateLog(log.id, { rating, memo, photo });
+            app.updateLog(log.id, { rating, memo, photo, date });
             app.setNotice('요리 기록을 고쳤어요.');
             onClose();
           }}
@@ -294,6 +343,24 @@ const s = StyleSheet.create({
   thumb: { width: 64, height: 64, borderRadius: 12, backgroundColor: colors.fill },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
   memo: { fontSize: 14, lineHeight: 20, color: colors.sub },
+  dateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  dateStep: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.light,
+  },
   confirm: { gap: 8, padding: 12, borderRadius: 14, backgroundColor: '#FEF3F2' },
   empty: {
     alignItems: 'center',
