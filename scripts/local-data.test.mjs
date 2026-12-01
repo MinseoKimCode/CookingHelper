@@ -129,3 +129,33 @@ test('an existing empty pantry gets the basic seasonings once, and a cleared pan
   const own = storageWith(stored(['고추장']));
   assert.deepEqual([...(await own.load()).settings.pantry], ['고추장']);
 });
+
+test('logs the app can save survive loading: 12 servings and a full-size dish photo', async () => {
+  // The recipe screen allows up to 12 servings and a 150KB photo (~205,000 base64 characters);
+  // a log outside the load limits used to vanish on the next start.
+  const photo = 'data:image/jpeg;base64,' + 'A'.repeat(204800);
+  const logs = [
+    {
+      id: 'big',
+      recipeId: 'r',
+      name: '연어덮밥',
+      date: '2026-12-01',
+      servings: 12,
+      rating: 4,
+      memo: '',
+    },
+    {
+      id: 'pic',
+      recipeId: 'r',
+      name: '연어',
+      date: '2026-12-01',
+      servings: 2,
+      rating: 5,
+      memo: '',
+      photo,
+    },
+  ];
+  const { load } = storageWith(JSON.stringify({ logs, saved: [] }));
+  const loaded = await load();
+  assert.equal(loaded.logs.map((log) => log.id).join(','), 'big,pic');
+});

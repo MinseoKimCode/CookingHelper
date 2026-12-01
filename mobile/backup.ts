@@ -19,6 +19,13 @@ const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const text = (value: unknown, limit = 1000): value is string =>
   typeof value === 'string' && value.length <= limit;
+/**
+ * Logs and saved recipes outside these limits are dropped when the app loads, so they must cover
+ * everything the app itself can save: the recipe screen goes up to 12 servings, and a dish photo
+ * of up to 150KB is about 205,000 characters of base64.
+ */
+export const MAX_SERVINGS = 100;
+export const MAX_PHOTO = 300000;
 const number = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 const list = (
@@ -154,13 +161,13 @@ export function parseBackup(raw: string): BackupData {
         text(v.recipeId, 200) &&
         text(v.name, 200) &&
         date(v.date) &&
-        number(v.servings, 1, 6) &&
+        number(v.servings, 1, MAX_SERVINGS) &&
         number(v.rating, 0, 5) &&
         Number.isInteger(v.rating) &&
         text(v.memo, 1000) &&
         (v.calories === undefined || number(v.calories, 0, 10000000)) &&
         (v.photo === undefined ||
-          (text(v.photo, 200000) && v.photo.startsWith('data:image/jpeg;base64,'))),
+          (text(v.photo, MAX_PHOTO) && v.photo.startsWith('data:image/jpeg;base64,'))),
     )
   )
     throw fail();
@@ -172,7 +179,8 @@ export function parseBackup(raw: string): BackupData {
         text(v.name, 200) &&
         number(v.time, 0, 10000) &&
         number(v.level, 0, 2) &&
-        number(v.servings, 1, 6) &&
+        // Any amount the recipe screen allows (up to 12) or a catalog recipe states.
+        number(v.servings, 1, MAX_SERVINGS) &&
         text(v.reason, 10000) &&
         text(v.pair, 10000) &&
         optionalRecipe(v) &&

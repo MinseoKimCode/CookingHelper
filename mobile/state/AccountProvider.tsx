@@ -13,6 +13,7 @@ import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from 'firebase/auth';
 import type { BackupData } from '../backup';
+import type { CookLog } from '../types';
 import {
   authMessage,
   cloudChanges,
@@ -24,6 +25,7 @@ import {
   snapshot,
   stableJson,
   storeSnapshot,
+  type CloudChanges,
   type CloudSnapshot,
 } from '../account';
 import * as cloud from '../services/firebase';
@@ -31,7 +33,7 @@ import { community } from '../services/community';
 import { defaultSettings } from '../services/storage';
 import { useAppActions, useKitchen } from './AppProvider';
 
-export type SyncStatus = 'off' | 'signedOut' | 'syncing' | 'synced' | 'error';
+export type SyncStatus = 'off' | 'signedOut' | 'syncing' | 'synced' | 'photos' | 'error';
 interface Account {
   enabled: boolean;
   email: string | null;
@@ -76,6 +78,30 @@ async function friendly<T>(work: Promise<T>): Promise<T> {
     return await work;
   } catch (error) {
     throw new Error(authMessage(String((error as { code?: string }).code || '')), { cause: error });
+  }
+}
+
+const withoutPhoto = ({ photo: _photo, ...log }: CookLog): CookLog => log;
+/**
+ * Writes the changes. Firestore rules from before log photos reject a log that has one, which
+ * would hold back every other change; then the same changes go again without the photos, which
+ * stay on this device. Returns the data as the account now holds it, and whether photos were left out.
+ *
+ * Only the logs sent without their photo are remembered that way, so they are tried again with
+ * the photo on the next change (and get it once the rules allow photos), while a reload keeps
+ * the device's photo instead of taking the account's photo-less copy.
+ */
+async function save(uid: string, data: BackupData, changes: CloudChanges) {
+  try {
+    await cloud.saveCloud(uid, data, changes);
+    return { sent: data, photosLeft: false };
+  } catch (error) {
+    const denied = (error as { code?: string }).code === 'permission-denied';
+    if (!denied || !changes.logs.some((log) => log.photo)) throw error;
+    await cloud.saveCloud(uid, data, { ...changes, logs: changes.logs.map(withoutPhoto) });
+    const stripped = new Set(changes.logs.filter((log) => log.photo).map((log) => log.id));
+    const logs = data.logs.map((log) => (stripped.has(log.id) ? withoutPhoto(log) : log));
+    return { sent: { ...data, logs }, photosLeft: true };
   }
 }
 
@@ -134,11 +160,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
             ? mergeSince(synced.snap, local, remote)
             : mergeAccountData(local, remote);
         const changes = cloudChanges(remote ? snapshot(remote) : emptySnapshot(), merged);
-        if (hasChanges(changes)) await cloud.saveCloud(uid, merged, changes);
+        const saved = hasChanges(changes)
+          ? await save(uid, merged, changes)
+          : { sent: merged, photosLeft: false };
         if (stableJson(merged) !== stableJson(local)) await restoreBackup(merged);
         if (merging.current !== uid) return;
-        remember(uid, snapshot(merged));
-        setStatus('synced');
+        remember(uid, snapshot(saved.sent));
+        setStatus(saved.photosLeft ? 'photos' : 'synced');
         setLoadedUid(uid);
       } catch {
         if (merging.current === uid) merging.current = null;
@@ -154,24 +182,29 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       () => undefined,
     );
   }
-  /** Sends what changed since the last successful write. Writes run one at a time. */
-  function push() {
+  /**
+   * Sends what changed since the last successful write. Writes run one at a time. Resolves false
+   * when the device holds changes the account does not have (a failed write, or no sign-in merge yet).
+   */
+  function push(): Promise<boolean> {
     const run = writes.current.then(async () => {
       const base = baseline.current;
-      if (!base) return;
+      if (!base) return false;
       const data = latest.current;
       const changes = cloudChanges(base.snap, data);
-      if (!hasChanges(changes)) return;
+      if (!hasChanges(changes)) return true;
       setStatus('syncing');
       try {
-        await cloud.saveCloud(base.uid, data, changes);
-        if (baseline.current?.uid === base.uid) remember(base.uid, snapshot(data));
-        setStatus('synced');
+        const saved = await save(base.uid, data, changes);
+        if (baseline.current?.uid === base.uid) remember(base.uid, snapshot(saved.sent));
+        setStatus(saved.photosLeft ? 'photos' : 'synced');
+        return true;
       } catch {
         setStatus('error');
+        return false;
       }
     });
-    writes.current = run;
+    writes.current = run.then(() => undefined);
     return run;
   }
   useEffect(() => {
@@ -227,7 +260,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     },
     resetPassword: (email) => friendly(cloud.resetPassword(email)),
     signOut: async () => {
-      await push();
+      // Signing out clears this device; never while it holds records the account does not have.
+      if (!(await push()))
+        throw new Error(
+          '계정에 아직 저장하지 못한 기록이 있어요. 지금 로그아웃하면 사라지니 인터넷 연결을 확인하고 다시 시도해주세요.',
+        );
       await friendly(cloud.signOutUser());
       await leave();
     },

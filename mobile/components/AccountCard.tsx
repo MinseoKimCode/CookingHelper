@@ -10,6 +10,7 @@ const STATUS: Record<SyncStatus, string> = {
   signedOut: '',
   syncing: '계정에 저장하는 중…',
   synced: '냉장고·저장한 레시피·요리 기록이 계정에 저장돼요.',
+  photos: '기록은 계정에 저장했어요. 요리 사진은 아직 이 기기에만 있어요.',
   error: '계정에 저장하지 못했어요. 기기에는 남아 있어요.',
 };
 const EMAIL = /^\S+@\S+\.\S+$/;
@@ -72,7 +73,7 @@ export function AccountCard() {
               {guest ? '게스트로 이용 중' : account.email}
             </Text>
             <Text style={account.status === 'error' ? ui.error : ui.muted}>
-              {guest && account.status !== 'error'
+              {guest && account.status !== 'error' && account.status !== 'photos'
                 ? '기록이 이 기기에만 이어져요. 계정을 만들면 다른 기기에서도 볼 수 있어요.'
                 : STATUS[account.status]}
             </Text>

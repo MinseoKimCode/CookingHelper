@@ -30,7 +30,7 @@ service cloud.firestore {
             ['id', 'recipeId', 'name', 'date', 'servings', 'rating', 'memo', 'calories', 'photo'])
           && (!('photo' in request.resource.data)
             || (request.resource.data.photo is string
-              && request.resource.data.photo.size() <= 200000
+              && request.resource.data.photo.size() <= 300000
               && request.resource.data.photo.matches('data:image/jpeg;base64,.*')));
       }
     }
