@@ -466,7 +466,7 @@ export function RankingView({
       )}
       {!busy && !error && !rows.length && (
         <Text style={ui.muted}>
-          아직 이 기간에 열어본 레시피가 없어요. 레시피를 열면 조회수로 순위가 매겨져요.
+          아직 이 기간에 열어본 레시피가 없어요. 많이 열어본 레시피가 여기에 올라와요.
         </Text>
       )}
       <View>
@@ -510,7 +510,6 @@ export function RankingView({
                 {row.recipe.name}
               </Text>
               <Text style={[ui.muted, { fontSize: 13 }]} numberOfLines={1}>
-                조회 {compactCount(row.views)} ·{' '}
                 {cuisineOptions.find((c) => c.value === row.recipe.cuisine)?.label || '기타'}
                 {row.reviewCount ? ` · ★ ${row.rating}` : ''}
               </Text>

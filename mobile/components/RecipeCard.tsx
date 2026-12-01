@@ -11,9 +11,7 @@ import {
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, ui } from '../theme';
 import { assetUrl } from '../services/api';
-import { compactCount } from '../recipeTools';
 import { cuisineOptions, missingCount, type Recipe } from '../types';
-import { useApp } from '../state/AppProvider';
 
 /** The recipe photo, or its emoji on a tinted tile when there is no photo. */
 function Thumb({
@@ -71,8 +69,6 @@ export function RecipeCard({
   list?: boolean;
 }) {
   const needed = missingCount(recipe);
-  const { views } = useApp();
-  const count = views[recipe.id] || recipe.video?.views || 0;
   const meta = [
     recipe.source === 'public' ? '식약처' : '',
     `${recipe.time}분`,
@@ -144,7 +140,6 @@ export function RecipeCard({
           </Text>
           <Text style={[ui.muted, { fontSize: 13 }]} numberOfLines={1}>
             {meta}
-            {count ? ` · 조회 ${compactCount(count)}` : ''}
           </Text>
           <Text
             style={{ fontSize: 13, fontWeight: '600', color: needed ? colors.amber : colors.green }}
