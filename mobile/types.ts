@@ -31,7 +31,7 @@ export interface Detection {
   box: [number, number, number, number];
 }
 export interface Recognition {
-  /** 'yolo' is the local detector (torchvision since 2026-12); 'openai' only when it found nothing and the server fell back to OpenAI vision. */
+  /** 'openai' only when YOLO found nothing and the server fell back to OpenAI vision. */
   provider: 'yolo' | 'openai';
   message?: string;
   ingredients: string[];

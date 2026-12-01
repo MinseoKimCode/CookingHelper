@@ -1,37 +1,12 @@
 import io
 import unittest
-from contextlib import nullcontext
-from types import SimpleNamespace
 
 from PIL import Image
 
-from detector import Detector, InvalidPhoto, MAX_BYTES, format_detections, open_photo
+from detector import InvalidPhoto, MAX_BYTES, format_detections, open_photo
 
 
 class DetectionTests(unittest.TestCase):
-    def test_large_photo_is_bounded_before_tensor_conversion_and_boxes_still_align(self):
-        detector = object.__new__(Detector)
-        detector.torch = SimpleNamespace(
-            inference_mode=nullcontext, bfloat16="bfloat16",
-            autocast=lambda *args, **kwargs: nullcontext(),
-        )
-        detector.names = {1: "apple"}
-        detector.confidence = 0.35
-        sizes = []
-        detector.transform = lambda photo: sizes.append(photo.size) or photo
-        def tensor(value):
-            return SimpleNamespace(tolist=lambda: value)
-        detector.model = lambda inputs: [{
-            "boxes": tensor([[64, 32, 320, 160]]),
-            "scores": tensor([0.9]), "labels": tensor([1]),
-        }]
-        with Image.new("RGB", (2560, 1280)) as photo:
-            result = detector.detect(photo)
-            self.assertEqual(photo.size, (2560, 1280))
-        self.assertEqual(sizes, [(640, 320)])
-        self.assertEqual(result["image"], {"width": 2560, "height": 1280})
-        self.assertEqual(result["detections"][0]["box"], [0.1, 0.1, 0.5, 0.5])
-
     def test_filters_people_and_preserves_multiple_boxes_for_one_ingredient(self):
         result = format_detections(
             {0: "person", 1: "carrot", 2: "broccoli"},

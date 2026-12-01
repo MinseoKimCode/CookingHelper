@@ -1,5 +1,4 @@
-# torch and torchvision (BSD-3-Clause) are installed first from the CPU index; see Dockerfile and
-# docs/yolo-recognition.md. Ultralytics YOLO (AGPL-3.0) is no longer used.
+ultralytics==8.4.219
 fastapi==0.165.0
 uvicorn==0.54.0
 Pillow==13.0.0
