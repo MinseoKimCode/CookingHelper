@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { sameIngredient } from '../ingredientNames';
 import { Text, View } from 'react-native';
 import { useApp } from '../state/AppProvider';
 import { api } from '../services/api';
@@ -126,76 +125,6 @@ export function Rescue({
           </Button>
         </>
       )}
-    </View>
-  );
-}
-
-export function Consumption({ recipe, finish }: { recipe: Recipe; finish: () => void }) {
-  const app = useApp();
-  const stock = app.settings.stock || [];
-  const [amounts, setAmounts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      stock.map((item) => {
-        const matches = [...recipe.ingredients, ...recipe.seasonings].filter((row) =>
-          sameIngredient(row.name, item.name),
-        );
-        const amount = matches.reduce((sum, row) => sum + row.amount, 0);
-        return [
-          item.name,
-          matches.length &&
-          matches.every((row) => row.unit === item.unit) &&
-          amount <= item.quantity
-            ? String(amount)
-            : '',
-        ];
-      }),
-    ),
-  );
-  const locked = useRef(false);
-  const invalid = stock.some((item) => {
-    const raw = amounts[item.name] || '';
-    return raw !== '' && (!/^\d+(\.\d{1,3})?$/.test(raw) || Number(raw) > item.quantity);
-  });
-  return (
-    <View style={ui.card}>
-      <Text style={ui.heading}>냉장고에서 쓴 만큼 빼기</Text>
-      <Text style={ui.muted}>
-        이번 요리에 쓴 양을 미리 채워뒀어요. 맞게 고치면 냉장고 재고에서 그만큼 빠져요. 비워두면 그
-        재료는 그대로 둬요.
-      </Text>
-      {stock.map((item) => (
-        <Field
-          key={item.name}
-          label={item.name + ' · 지금 ' + item.quantity + item.unit + ' 있음'}
-          value={amounts[item.name] || ''}
-          placeholder={'쓴 양 (' + item.unit + ')'}
-          keyboardType="decimal-pad"
-          onChangeText={(text) => setAmounts((prev) => ({ ...prev, [item.name]: text }))}
-        />
-      ))}
-      {invalid && (
-        <Text style={ui.error}>
-          쓴 양은 냉장고에 있는 양보다 많을 수 없어요. 숫자로 입력해주세요.
-        </Text>
-      )}
-      <Button
-        disabled={invalid}
-        onPress={() => {
-          if (locked.current) return;
-          locked.current = true;
-          app.consumeStock(
-            Object.fromEntries(
-              Object.entries(amounts).map(([name, value]) => [name, Number(value)]),
-            ),
-          );
-          finish();
-        }}
-      >
-        냉장고에서 빼고 요리 끝내기
-      </Button>
-      <Button ghost onPress={finish}>
-        냉장고는 그대로 두고 끝내기
-      </Button>
     </View>
   );
 }

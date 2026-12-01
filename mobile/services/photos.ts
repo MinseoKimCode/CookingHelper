@@ -51,8 +51,15 @@ export async function pickPhoto(
   if (Math.max(asset.width, asset.height) > maxSide)
     context.resize(asset.width >= asset.height ? { width: maxSide } : { height: maxSide });
   const rendered = await context.renderAsync();
-  const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress, base64: true });
-  if (!image.base64 || (image.base64.length * 3) / 4 > maxBytes)
-    throw new Error('사진 용량이 커요. 더 작은 사진을 선택해주세요.');
-  return `data:image/jpeg;base64,${image.base64}`;
+  // A detailed photo can come out over the limit; lower the JPEG quality before giving up.
+  for (let quality = compress; ; quality -= 0.15) {
+    const image = await rendered.saveAsync({
+      format: SaveFormat.JPEG,
+      compress: quality,
+      base64: true,
+    });
+    if (image.base64 && (image.base64.length * 3) / 4 <= maxBytes)
+      return `data:image/jpeg;base64,${image.base64}`;
+    if (quality - 0.15 < 0.3) throw new Error('사진 용량이 커요. 더 작은 사진을 선택해주세요.');
+  }
 }

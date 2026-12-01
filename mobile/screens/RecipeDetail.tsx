@@ -16,7 +16,7 @@ import { Button, Choice, ListRow, Section, Sheet } from '../components/ui';
 import { useApp } from '../state/AppProvider';
 import { api, assetUrl } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
-import { Consumption, Rescue } from '../components/CookingTools';
+import { Rescue } from '../components/CookingTools';
 import {
   compactCount,
   convertUnit,
@@ -292,7 +292,7 @@ export function RecipeDetail({
   );
   const [cooking, setCooking] = useState(false);
   const [step, setStep] = useState(0);
-  const [phase, setPhase] = useState<'cooking' | 'consume' | 'log'>('cooking');
+  const [phase, setPhase] = useState<'cooking' | 'log'>('cooking');
   const [instructions, setInstructions] = useState<Record<number, string>>({});
   const current = recipe.steps[step];
   const stepUses = current
@@ -466,12 +466,6 @@ export function RecipeDetail({
         />
       </Sheet>
     );
-  if (phase === 'consume')
-    return (
-      <Sheet visible title="사용한 재료 확인" onClose={onClose} contentKey="consume">
-        <Consumption recipe={recipe} finish={() => setPhase('log')} />
-      </Sheet>
-    );
 
   if (cooking && current) {
     const last = step === recipe.steps.length - 1;
@@ -493,8 +487,12 @@ export function RecipeDetail({
                 large
                 onPress={() => {
                   stopTimer();
-                  if (last) setPhase('consume');
-                  else setStep(step + 1);
+                  if (last) {
+                    // What the dish used leaves the fridge without a question (see takeUsed).
+                    const taken = app.takeFromFridge([...recipe.ingredients, ...recipe.seasonings]);
+                    if (taken.length) app.setNotice(`냉장고에서 뺐어요: ${taken.join(', ')}`);
+                    setPhase('log');
+                  } else setStep(step + 1);
                 }}
               >
                 {last ? '요리 완성' : '다음 단계'}

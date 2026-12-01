@@ -1,10 +1,10 @@
 import type { BackupData } from '../backup';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
-import { deduct, restore } from '../inventory';
+import { restore, takeUsed } from '../inventory';
 import { api, setDietProfile } from '../services/api';
 import { defaultSettings, loadStorage, saveStorage, type Stored } from '../services/storage';
-import type { CookLog, Recipe, Settings, ShoppingItem, Tab } from '../types';
+import type { CookLog, Ingredient, Recipe, Settings, ShoppingItem, Tab } from '../types';
 import { keepPhotos, localToday, mergeShopping } from '../recipeTools';
 import { sortLogs } from '../account';
 import { resolveGuide, type GuideActivity, type GuideMessage } from '../guide';
@@ -305,8 +305,11 @@ export function useAppState() {
     },
     [viewer],
   );
-  function consumeStock(used: Record<string, number>) {
-    setSettings((current) => deduct(current, used));
+  /** Takes a finished dish's ingredients out of the fridge; returns what was taken, for a notice. */
+  function takeFromFridge(used: Ingredient[]) {
+    const result = takeUsed(settings, used);
+    if (result.summary.length) setSettings((current) => takeUsed(current, used).settings);
+    return result.summary;
   }
   function undoConsumption() {
     setSettings(restore);
@@ -454,7 +457,7 @@ export function useAppState() {
     recordView,
     settings,
     updateSettings,
-    consumeStock,
+    takeFromFridge,
     undoConsumption,
     saved,
     toggleSaved,
