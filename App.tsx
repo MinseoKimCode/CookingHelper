@@ -21,7 +21,7 @@ import { GowunDodum_400Regular } from '@expo-google-fonts/gowun-dodum';
 import { AppProvider, useApp } from './mobile/state/AppProvider';
 import { AccountProvider, useAccount } from './mobile/state/AccountProvider';
 import { LoginScreen } from './mobile/screens/LoginScreen';
-import { PantryScreen } from './mobile/screens/PantryScreen';
+import { PantryScreen, showShoppingList } from './mobile/screens/PantryScreen';
 import { RecipesScreen } from './mobile/screens/RecipesScreen';
 import { RecipeDetail } from './mobile/screens/RecipeDetail';
 import { CommunityScreen } from './mobile/screens/CommunityScreen';
@@ -201,7 +201,10 @@ function Main() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`장보기 리스트${openShopping ? ` ${openShopping}개` : ''}`}
-              onPress={() => app.setTab('kitchen')}
+              onPress={() => {
+                app.setTab('pantry');
+                showShoppingList();
+              }}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',

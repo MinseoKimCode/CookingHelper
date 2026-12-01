@@ -87,7 +87,7 @@ export function resolveGuide(
         mood: 'idle',
         title: '마이페이지에서 정리해요',
         message:
-          '장보기 리스트와 요리 기록, 식단 설정을 여기서 관리해요. 유튜브 레시피 주소로 장볼 재료도 찾아드려요.',
+          '요리 기록과 식단 설정을 여기서 관리해요. 장보기 리스트는 내 냉장고 맨 아래에 있어요.',
       };
     case 'community':
       return {

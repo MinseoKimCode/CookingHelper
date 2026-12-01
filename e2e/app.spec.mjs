@@ -112,7 +112,7 @@ test('조리 모드: 단계 이동과 타이머 완료 안내', async ({ page })
 
 test('장보기 리스트에 추가하고 체크할 수 있다', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('tab', { name: '마이페이지' }).click();
+  await page.getByRole('tab', { name: '내 냉장고' }).click();
   await page.getByLabel('장보기 재료 입력').fill('두부');
   await page.getByLabel('장보기 재료 입력').press('Enter');
   const item = page.getByRole('checkbox', { name: '두부 구매 전' });

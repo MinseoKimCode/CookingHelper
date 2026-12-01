@@ -3,11 +3,13 @@ import { Pressable, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Button, Choice, Field, Section } from './ui';
 import { useApp } from '../state/AppProvider';
+import { useAppActions } from '../state/contexts';
+import { DishPhoto } from './DishPhoto';
 import { api } from '../services/api';
 import { colors, ui } from '../theme';
 import type { Recipe, Review } from '../types';
 
-function Stars({
+export function Stars({
   value,
   onChange,
   size = 24,
@@ -215,26 +217,29 @@ export function Finish({
   onDone,
 }: {
   recipe: Recipe;
-  onDone: (rating: number, memo: string) => void;
+  onDone: (rating: number, memo: string, photo?: string) => void;
 }) {
+  const { setNotice } = useAppActions();
   const [rating, setRating] = useState(0);
   const [memo, setMemo] = useState('');
+  const [photo, setPhoto] = useState<string>();
   return (
     <Section
       title="한 끼 완성! 기록을 남겨요"
       detail={`${recipe.name} · ${recipe.servings}인분 — 마이페이지의 요리 기록에 저장돼요.`}
     >
+      <DishPhoto photo={photo} onChange={setPhoto} onError={setNotice} />
       <Text style={ui.label}>만족도</Text>
-      <Stars value={rating} onChange={setRating} />
+      <Stars value={rating} onChange={setRating} size={30} />
       <Field
-        label="메모 (선택)"
+        label="후기 (선택)"
         multiline
         maxLength={300}
         value={memo}
         onChangeText={setMemo}
-        placeholder="다음에 바꿔볼 점, 같이 먹은 사람 등"
+        placeholder="맛은 어땠나요? 다음에 바꿔볼 점, 같이 먹은 사람 등"
       />
-      <Button icon="checkmark-outline" onPress={() => onDone(rating, memo)}>
+      <Button icon="checkmark-outline" onPress={() => onDone(rating, memo, photo)}>
         기록하고 완료
       </Button>
     </Section>

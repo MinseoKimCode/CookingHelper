@@ -5,7 +5,7 @@ import { deduct, restore } from '../inventory';
 import { api, setDietProfile } from '../services/api';
 import { defaultSettings, loadStorage, saveStorage, type Stored } from '../services/storage';
 import type { CookLog, Recipe, Settings, ShoppingItem, Tab } from '../types';
-import { localToday, mergeShopping } from '../recipeTools';
+import { keepPhotos, localToday, mergeShopping } from '../recipeTools';
 import { resolveGuide, type GuideActivity, type GuideMessage } from '../guide';
 
 export function useAppState() {
@@ -248,7 +248,13 @@ export function useAppState() {
       shopping: mergeShopping(current.shopping || [], items),
     }));
   }
-  function addLog(recipe: Recipe, rating: number, memo: string, servings = recipe.servings) {
+  function addLog(
+    recipe: Recipe,
+    rating: number,
+    memo: string,
+    servings = recipe.servings,
+    photo?: string,
+  ) {
     const entry: CookLog = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       recipeId: recipe.id,
@@ -258,8 +264,21 @@ export function useAppState() {
       rating,
       memo: memo.trim().slice(0, 300),
       calories: recipe.nutritionCalculation?.status === 'complete' ? recipe.calories : undefined,
+      ...(photo && { photo }),
     };
-    setLogs((current) => [entry, ...current].slice(0, 500));
+    setLogs((current) => keepPhotos([entry, ...current].slice(0, 500)));
+  }
+  function updateLog(id: string, change: Partial<Pick<CookLog, 'rating' | 'memo' | 'photo'>>) {
+    setLogs((current) =>
+      keepPhotos(
+        current.map((log) => {
+          if (log.id !== id) return log;
+          const next = { ...log, ...change, memo: (change.memo ?? log.memo).trim().slice(0, 300) };
+          if (!next.photo) delete next.photo;
+          return next;
+        }),
+      ),
+    );
   }
   function removeLog(id: string) {
     setLogs((current) => current.filter((log) => log.id !== id));
@@ -416,6 +435,7 @@ export function useAppState() {
     restoreBackup,
     logs,
     addLog,
+    updateLog,
     removeLog,
     addShopping,
     views,

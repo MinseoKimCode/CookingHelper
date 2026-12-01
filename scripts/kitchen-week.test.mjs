@@ -42,3 +42,18 @@ test('the strip crosses month boundaries', () => {
     [26, 27, 28, 29, 30, 1, 2],
   );
 });
+
+test('only the newest cooking logs keep their dish photo', async () => {
+  const { keepPhotos, LOG_PHOTOS } = await import('../mobile/recipeTools.ts');
+  const logs = Array.from({ length: LOG_PHOTOS + 3 }, (_, index) => ({
+    ...log('2026-12-01'),
+    id: String(index),
+    photo: 'data:image/jpeg;base64,AAAA',
+  }));
+  logs.splice(1, 0, { ...log('2026-12-01'), id: 'plain' });
+  const kept = keepPhotos(logs);
+  assert.equal(kept.filter((entry) => entry.photo).length, LOG_PHOTOS);
+  assert.ok(kept[0].photo, 'the newest log keeps its photo');
+  assert.equal(kept.at(-1).photo, undefined);
+  assert.equal(kept.length, logs.length);
+});

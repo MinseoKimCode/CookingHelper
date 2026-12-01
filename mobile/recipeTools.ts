@@ -107,6 +107,19 @@ export function stepIngredients<T extends { name: string }>(text: string, items:
   return found.sort((a, b) => a.at - b.at).map((entry) => entry.item);
 }
 
+/** How many logs keep their dish photo: all logs live in one device record and photos are large. */
+export const LOG_PHOTOS = 30;
+/** Drops the photo from every log after the newest `LOG_PHOTOS` that have one. */
+export function keepPhotos(logs: CookLog[]): CookLog[] {
+  let kept = 0;
+  return logs.map((log) => {
+    if (!log.photo) return log;
+    if (++kept <= LOG_PHOTOS) return log;
+    const { photo: _photo, ...rest } = log;
+    return rest;
+  });
+}
+
 /** The last `count` days ending today, oldest first, with how many dishes were cooked each day. */
 export function recentDays(logs: CookLog[], today: string, count = 7) {
   const counts = new Map<string, number>();

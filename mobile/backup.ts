@@ -158,7 +158,9 @@ export function parseBackup(raw: string): BackupData {
         number(v.rating, 0, 5) &&
         Number.isInteger(v.rating) &&
         text(v.memo, 1000) &&
-        (v.calories === undefined || number(v.calories, 0, 10000000)),
+        (v.calories === undefined || number(v.calories, 0, 10000000)) &&
+        (v.photo === undefined ||
+          (text(v.photo, 200000) && v.photo.startsWith('data:image/jpeg;base64,'))),
     )
   )
     throw fail();

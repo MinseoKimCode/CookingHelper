@@ -76,6 +76,24 @@ class YoloRecognition {
         ) throw new IllegalArgumentException("YOLO_URL must be an HTTP(S) service URL");
     }
 
+    private final java.util.concurrent.atomic.AtomicLong lastWarm =
+        new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * A sleeping free-tier detector takes up to a minute to start. Opening 내 냉장고 calls this so
+     * it starts waking before the photo is chosen. At most one ping a minute; failures are ignored.
+     */
+    void warm() {
+        long now = System.currentTimeMillis();
+        long last = lastWarm.get();
+        if (now - last < 60_000 || !lastWarm.compareAndSet(last, now)) return;
+        var health = URI.create(endpoint.toString().replaceAll("/detect$", "/health"));
+        http.sendAsync(
+            HttpRequest.newBuilder(health).timeout(Duration.ofSeconds(90)).GET().build(),
+            HttpResponse.BodyHandlers.discarding()
+        ).exceptionally(e -> null);
+    }
+
     Map<String, Object> recognize(JsonNode body, String ip) {
         String image = body.path("image").asString("");
         var photo = Upload.decode(image, 5 * 1024 * 1024);

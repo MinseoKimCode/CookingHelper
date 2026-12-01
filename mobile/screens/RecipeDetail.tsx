@@ -454,8 +454,8 @@ export function RecipeDetail({
       <Sheet visible title="요리 완성" onClose={onClose} contentKey="log">
         <Finish
           recipe={recipe}
-          onDone={(rating, memo) => {
-            app.addLog(recipe, rating, memo, servings);
+          onDone={(rating, memo, photo) => {
+            app.addLog(recipe, rating, memo, servings, photo);
             app.reactGuide({
               mood: 'happy',
               title: '한 끼 완성!',
@@ -897,7 +897,7 @@ export function RecipeDetail({
                   recipe: recipe.name,
                 })),
               );
-              app.setNotice('마이페이지의 장보기 리스트에 담았어요.');
+              app.setNotice('내 냉장고의 장보기 리스트에 담았어요.');
             }}
           >{`없는 재료 ${missingItems.length}개 장보기에 담기`}</Button>
         )}

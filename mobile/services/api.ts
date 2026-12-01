@@ -216,6 +216,8 @@ export const api = {
   analyzeVideo: (url: string, notes: string, signal?: AbortSignal) =>
     request<VideoAnalysis>('/api/video/analyze', { url, notes }, signal),
   recognize: (image: string) => request<Recognition>('/api/recognize', { image }),
+  /** Starts waking the photo-recognition server; the answer does not matter. */
+  warmRecognition: () => request<{ ok: boolean }>('/api/recognize/warm', {}).catch(() => undefined),
   explain: (name: string, reason: string) =>
     request<{ explanation: string }>('/api/explain', { name, reason }),
   guide: (event: 'question' | 'rescue', question: string, context: unknown, signal?: AbortSignal) =>

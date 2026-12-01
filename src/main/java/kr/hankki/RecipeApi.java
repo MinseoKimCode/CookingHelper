@@ -44,6 +44,12 @@ class RecipeApi {
         return recognition.recognize(body, limits.clientIp(request));
     }
 
+    @PostMapping("/recognize/warm")
+    Map<?, ?> warmRecognition() {
+        recognition.warm();
+        return Map.of("ok", true);
+    }
+
     @PostMapping("/recommend")
     Map<?, ?> recommend(@RequestBody JsonNode body) throws IOException {
         return recipes.recommend(body);

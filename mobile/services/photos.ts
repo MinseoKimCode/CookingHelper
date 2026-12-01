@@ -2,7 +2,15 @@ import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Alert, Linking, Platform } from 'react-native';
 
-export async function pickPhoto(camera = false, maxBytes = 5 * 1024 * 1024) {
+/**
+ * Picks or takes a photo and returns it as a JPEG data URL whose longer side is at most `maxSide`.
+ * Smaller photos upload faster; recognition and cooking-log photos need far less than 1440.
+ */
+export async function pickPhoto(
+  camera = false,
+  maxBytes = 5 * 1024 * 1024,
+  { maxSide = 1440, compress = 0.78 } = {},
+) {
   if (Platform.OS !== 'web') {
     const permission = camera
       ? await ImagePicker.requestCameraPermissionsAsync()
@@ -40,10 +48,10 @@ export async function pickPhoto(camera = false, maxBytes = 5 * 1024 * 1024) {
   if (result.canceled || !result.assets[0]) return null;
   const asset = result.assets[0];
   const context = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > 1440)
-    context.resize(asset.width >= asset.height ? { width: 1440 } : { height: 1440 });
+  if (Math.max(asset.width, asset.height) > maxSide)
+    context.resize(asset.width >= asset.height ? { width: maxSide } : { height: maxSide });
   const rendered = await context.renderAsync();
-  const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.78, base64: true });
+  const image = await rendered.saveAsync({ format: SaveFormat.JPEG, compress, base64: true });
   if (!image.base64 || (image.base64.length * 3) / 4 > maxBytes)
     throw new Error('사진 용량이 커요. 더 작은 사진을 선택해주세요.');
   return `data:image/jpeg;base64,${image.base64}`;

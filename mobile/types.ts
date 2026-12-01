@@ -154,6 +154,8 @@ export interface CookLog {
   rating: number;
   memo: string;
   calories?: number;
+  /** A small JPEG data URL of the finished dish (kept on the newest logs only). */
+  photo?: string;
 }
 export interface Settings {
   shopping?: ShoppingItem[];

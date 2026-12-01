@@ -1,7 +1,7 @@
 import { LayoutScrollView } from '../components/LayoutScrollView';
 import { SectionCover } from '../components/SectionCover';
-import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Button, Choice, Field, Section } from '../components/ui';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useApp } from '../state/AppProvider';
@@ -10,6 +10,7 @@ import { pickPhoto } from '../services/photos';
 import { useGuideActivity } from '../hooks/useGuideActivity';
 import { Fridge, StockEditor, freshness, localToday } from '../components/Fridge';
 import { RecognitionResult } from '../components/RecognitionResult';
+import { ShoppingList, VideoShopping } from '../components/ShoppingList';
 import { colors, ui } from '../theme';
 import {
   cuisineOptions,
@@ -21,6 +22,14 @@ import {
   type Level,
   type Recognition,
 } from '../types';
+
+// The header's 장보기 button asks for the list, which sits at the bottom of this page.
+let shoppingWanted = false;
+const shoppingListeners = new Set<() => void>();
+export function showShoppingList() {
+  shoppingWanted = true;
+  shoppingListeners.forEach((listener) => listener());
+}
 
 export function PantryScreen() {
   const {
@@ -39,13 +48,27 @@ export function PantryScreen() {
   const preferencesOpen = showPreferences;
   const [draft, setDraft] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
+  // Only once a photo was chosen: while the picker is open there is nothing to wait for yet.
+  const [analyzing, setAnalyzing] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [recognition, setRecognition] = useState<Recognition | null>(null);
   const [pantryDraft, setPantryDraft] = useState(settings.pantry.join(', '));
   const [listening, setListening] = useState(false);
   const [selected, setSelected] = useState('');
+  // The free-tier recognition server sleeps; start waking it as soon as this tab opens.
+  useEffect(() => void api.warmRecognition(), []);
+  const shoppingY = useRef<number | null>(null);
+  const scrollToShopping = () => {
+    if (!shoppingWanted || shoppingY.current === null) return;
+    shoppingWanted = false;
+    scroll.current?.scrollTo({ y: Math.max(0, shoppingY.current - 12), animated: true });
+  };
+  useEffect(() => {
+    shoppingListeners.add(scrollToShopping);
+    return () => void shoppingListeners.delete(scrollToShopping);
+  });
   useGuideActivity(
-    photoBusy
+    analyzing
       ? {
           mood: 'scanning',
           title: '사진 속 재료를 살펴보고 있어요',
@@ -88,10 +111,12 @@ export function PantryScreen() {
     if (photoBusy) return;
     setPhotoBusy(true);
     try {
-      const image = await pickPhoto(camera);
+      // The detector looks at 640px, so a 1024px photo loses nothing and uploads much faster.
+      const image = await pickPhoto(camera, undefined, { maxSide: 1024, compress: 0.75 });
       if (!image) return;
       setPhoto(null);
       setRecognition(null);
+      setAnalyzing(true);
       const result = await api.recognize(image);
       setPhoto(image);
       setRecognition(result);
@@ -103,6 +128,7 @@ export function PantryScreen() {
         message: `${(error as Error).message} 재료를 직접 적어도 괜찮아요.`,
       });
     } finally {
+      setAnalyzing(false);
       setPhotoBusy(false);
     }
   }
@@ -194,14 +220,28 @@ export function PantryScreen() {
               앨범에서 선택
             </Button>
           </View>
-          <Fridge
-            names={settings.ingredients}
-            stock={settings.stock || []}
-            selected={selected}
-            onSelect={setSelected}
-          />
-          {settings.ingredients.includes(selected) && (
-            <StockEditor key={selected} name={selected} onClose={() => setSelected('')} />
+          {/* Shown right under the photo buttons, so it is on screen while waiting. */}
+          {analyzing && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                padding: 14,
+                borderRadius: 14,
+                backgroundColor: colors.light,
+              }}
+              accessibilityRole="progressbar"
+              accessibilityLabel="사진 속 재료를 찾고 있어요"
+            >
+              <ActivityIndicator color={colors.green} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={ui.label}>사진 속 재료를 찾고 있어요</Text>
+                <Text style={[ui.muted, { fontSize: 13 }]}>
+                  오랜만에 쓰면 인식 서버가 깨어나느라 30초쯤 더 걸릴 수 있어요.
+                </Text>
+              </View>
+            </View>
           )}
           {photo && recognition && (
             <RecognitionResult
@@ -214,6 +254,15 @@ export function PantryScreen() {
                 setRecognition(null);
               }}
             />
+          )}
+          <Fridge
+            names={settings.ingredients}
+            stock={settings.stock || []}
+            selected={selected}
+            onSelect={setSelected}
+          />
+          {settings.ingredients.includes(selected) && (
+            <StockEditor key={selected} name={selected} onClose={() => setSelected('')} />
           )}
         </Section>
       </View>
@@ -245,17 +294,6 @@ export function PantryScreen() {
           )}
         </View>
       </View>
-      {openShopping.length > 0 && (
-        <Section
-          title="장보기 리스트"
-          detail={`${openShopping
-            .slice(0, 5)
-            .map((item) => item.name)
-            .join(', ')}${openShopping.length > 5 ? ` 외 ${openShopping.length - 5}개` : ''}`}
-          action="전체 보기"
-          onAction={() => setTab('kitchen')}
-        />
-      )}
       <View>
         <View style={ui.card}>
           <Pressable
@@ -396,6 +434,25 @@ export function PantryScreen() {
           )}
         </View>
       </View>
+      {/* Buying what is missing is the last step of using the fridge, so the list closes the page. */}
+      <View
+        style={{ gap: 4, paddingHorizontal: 4, marginTop: 8 }}
+        onLayout={(event) => {
+          shoppingY.current = event.nativeEvent.layout.y;
+          scrollToShopping();
+        }}
+      >
+        <Text accessibilityRole="header" style={ui.heading}>
+          장보기
+        </Text>
+        <Text style={ui.muted}>
+          {openShopping.length
+            ? `아직 살 재료 ${openShopping.length}개가 있어요.`
+            : '만들 요리에 필요한 것만 챙겨요.'}
+        </Text>
+      </View>
+      <ShoppingList />
+      <VideoShopping />
       {aiEnabled === false && (
         <Text style={ui.muted}>
           공공데이터와 등록 레시피의 맞춤 검색은 사용할 수 있어요. AI 새 메뉴 제안·사진 인식·AI
