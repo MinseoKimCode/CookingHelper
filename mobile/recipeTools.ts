@@ -30,8 +30,10 @@ export function convertUnit(amount: number, unit: string) {
     ? { amount: amount * ml, unit: 'ml', converted: true }
     : { amount, unit, converted: false };
 }
-export const storeSearchUrl = (name: string) =>
-  'https://www.coupang.com/np/search?q=' + encodeURIComponent(name);
+/** Coupang search for an ingredient: the mobile site on phones, the desktop site otherwise. */
+export const storeSearchUrl = (name: string, phone = false) =>
+  (phone ? 'https://m.coupang.com/nm/search?q=' : 'https://www.coupang.com/np/search?q=') +
+  encodeURIComponent(name);
 export const videoSearchUrl = (name: string) =>
   'https://www.youtube.com/results?search_query=' + encodeURIComponent(name + ' 레시피');
 

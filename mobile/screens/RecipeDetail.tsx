@@ -25,9 +25,9 @@ import {
   recipeFaq,
   scaleAmount,
   stepIngredients,
-  storeSearchUrl,
   videoSearchUrl,
 } from '../recipeTools';
+import { openStore } from '../store';
 import { colors, radius, ui } from '../theme';
 import { cuisineOptions, levelLabels, type Ingredient, type Recipe } from '../types';
 import { guideSteps, stepMeta, type GuidedStep } from '../stepGuide';
@@ -107,7 +107,7 @@ function BuyMissing({ items, metric }: { items: Ingredient[]; metric: boolean })
                 accessibilityRole="link"
                 accessibilityLabel={`${item.name} 쿠팡에서 보기`}
                 hitSlop={6}
-                onPress={() => open(storeSearchUrl(item.name))}
+                onPress={() => openStore(item.name)}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -185,7 +185,7 @@ function IngredientRow({
             accessibilityRole="link"
             accessibilityLabel={`${item.name} 온라인에서 찾기`}
             hitSlop={8}
-            onPress={() => open(storeSearchUrl(item.name))}
+            onPress={() => openStore(item.name)}
           >
             <Ionicons name="cart-outline" size={18} color={colors.green} />
           </Pressable>

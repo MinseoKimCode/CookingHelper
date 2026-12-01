@@ -11,7 +11,8 @@ import { Button, Field } from '../components/ui';
 import { useApp, useKitchen } from '../state/AppProvider';
 import { api } from '../services/api';
 import { useGuideActivity } from '../hooks/useGuideActivity';
-import { cookStats, localToday, recentDays, shoppingText, storeSearchUrl } from '../recipeTools';
+import { cookStats, localToday, recentDays, shoppingText } from '../recipeTools';
+import { openStore } from '../store';
 import { ingredientInfo } from '../ingredientInfo';
 import { ingredientSet, uniqueIngredients } from '../ingredientNames';
 import { LEGAL, openLegal } from '../legal';
@@ -85,7 +86,7 @@ function ShoppingList() {
           accessibilityRole="link"
           accessibilityLabel={`${item.name} 쿠팡에서 보기`}
           hitSlop={6}
-          onPress={() => void Linking.openURL(storeSearchUrl(item.name))}
+          onPress={() => openStore(item.name)}
           style={s.coupang}
         >
           <Ionicons name="cart-outline" size={15} color={colors.green} />
