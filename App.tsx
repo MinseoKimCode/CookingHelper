@@ -62,6 +62,14 @@ function Main() {
     setHomeVisit((visit) => visit + 1);
     app.setTab('recipes');
   }
+  // Signing out shows the login screen over this one without unmounting it, so the last
+  // search, open recipe and tab would greet the next sign-in. Start that person at home.
+  const signedOut = account.needsSignIn;
+  const goHomeRef = React.useRef(goHome);
+  goHomeRef.current = goHome;
+  React.useEffect(() => {
+    if (signedOut) goHomeRef.current();
+  }, [signedOut]);
   const grid = wide && width >= 960;
   const openShopping = (app.settings.shopping || []).filter((item) => !item.checked).length;
   // The bottom tab bar paints the home-indicator area itself (white, like a native tab bar)
