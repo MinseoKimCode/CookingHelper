@@ -132,7 +132,7 @@ class OpenAi {
             "images/generations",
             Map.of(
                 "model",
-                env.getProperty("OPENAI_IMAGE_MODEL", "gpt-image-1-mini"),
+                env.getProperty("OPENAI_IMAGE_MODEL", "gpt-image-2.6-flare"),
                 "size",
                 "1024x1024",
                 "quality",
